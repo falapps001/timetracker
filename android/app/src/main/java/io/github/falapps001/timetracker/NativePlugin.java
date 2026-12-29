@@ -55,7 +55,7 @@ public class NativePlugin extends Plugin {
         Receiver.worker().post(() -> {
             JSObject out = new JSObject();
             boolean[] used = { false };
-            Engine.edit(c, s -> {
+            JSONObject now = Engine.edit(c, s -> {
                 JSONArray ops = s.optJSONArray("ops"), rest = new JSONArray();
                 for (int i = 0; ops != null && i < ops.length(); i++) if (ops.getJSONObject(i).getLong("k") > ack) rest.put(ops.get(i));
                 s.put("ops", rest);
@@ -67,6 +67,7 @@ public class NativePlugin extends Plugin {
                 }
             });
             if (used[0]) {
+                Engine.clearSession(c, now);
                 Engine.refresh(c);
                 Push.register(c);
             }

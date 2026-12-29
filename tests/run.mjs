@@ -34,7 +34,7 @@ const serve = (dir, port) => createServer((q, r) => {
 }).listen(port);
 const servers = [serve(site('seed.old.js'), 8767), serve(site('seed.js'), 8769)];
 
-const ALL = 'm gg fb ex fk ux sc t n mg c r v y i g k h s j w avg ca df wb dk rw'.split(' ');
+const ALL = 'm gg fb ex fk ux sc t n mg c r v y i g k h s j w avg ca df wb dk rw na'.split(' ');
 const list = process.argv.slice(2).length ? process.argv.slice(2) : ALL, bad = [];
 const run = t => new Promise(res => {
   const c = spawn('node', [t + '.js'], { cwd: join(HERE, 'web'), env: { ...process.env, D: join(HERE, 'web') } }); let out = '';

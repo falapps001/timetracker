@@ -88,7 +88,7 @@ final class Engine {
     }
 
     // timer berhenti atau berganti: peringatan sesi lama tidak berlaku lagi
-    private static void clearSession(Context c, JSONObject s) {
+    static void clearSession(Context c, JSONObject s) {
         Core k = core(s);
         Core.Entry r = k.run();
         for (Core.Act a : k.acts) if (r == null || !r.a.equals(a.id)) Notes.cancel(c, "s" + a.id);

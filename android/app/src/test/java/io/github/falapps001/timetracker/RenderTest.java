@@ -8,6 +8,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Looper;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -93,6 +94,7 @@ public class RenderTest {
         save(host, name);
         GridView g = host.findViewById(R.id.grid);
         assertTrue(name + ": kosong, adapter " + g.getAdapter(), g.getChildCount() > 0);
+        if (!name.contains("goals")) assertEquals("tinggi ubin", 48, g.getChildAt(0).getHeight() / d, .5);
         return g;
     }
 
@@ -103,7 +105,7 @@ public class RenderTest {
         v.draw(k);
         File dir = new File("build/renders");
         dir.mkdirs();
-        try (FileOutputStream o = new FileOutputStream(new File(dir, name + ".png"))) {
+        try (FileOutputStream o = new FileOutputStream(new File(dir, Build.VERSION.SDK_INT + "-" + name + ".png"))) {
             b.compress(Bitmap.CompressFormat.PNG, 100, o);
         }
     }
