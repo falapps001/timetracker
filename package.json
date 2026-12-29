@@ -1,0 +1,21 @@
+{
+  "name": "time-tracker",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "www": "node scripts/www.mjs && cap sync android",
+    "test": "node tests/run.mjs",
+    "apk": "npm run www && cd android && ./gradlew assembleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/core": "9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1",
+    "@fontsource/inter": "6.0.1",
+    "@fontsource/space-grotesk": "6.0.1",
+    "firebase": "12.19.0"
+  }
+}

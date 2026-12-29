@@ -1,0 +1,10 @@
+const {chromium}=require('playwright');const assert=require('assert');const D=__dirname+'/';
+const web=async(b,width,colorScheme,n)=>{const p=await b.newPage({viewport:{width,height:900},colorScheme});p.setDefaultTimeout(6000);const errs=[];p.on('pageerror',e=>errs.push(e.message));
+ await p.route(/googleapis|gstatic/,r=>r.abort());await p.addInitScript(()=>{if(!localStorage['waktu-open'])localStorage['waktu-open']='{\"goals\":true,\"all\":true}'});await p.goto('http://localhost:8767/');await p.waitForSelector('.tile');await p.click('[data-v=report]');assert.equal(await p.locator('[data-fold=week]').count(),0);await p.click('[data-pnav="-1"]');assert.equal(await p.locator('[data-fold=week]').count(),0);assert(!/Week summary/.test(await p.innerText('body')));
+ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errs,[])};
+const and=async b=>{const p=await b.newPage({viewport:{width:360,height:900}});p.setDefaultTimeout(6000);const errs=[];p.on('pageerror',e=>errs.push(e.message));
+ await p.route(/googleapis|gstatic/,r=>r.abort());await p.goto('file://'+D+'android2/index.html');const sh=()=>p.innerText('#shade');
+ await p.click('#sum');console.log(await sh());assert.match(await p.innerText('#say'),/Senin, 08:00/);assert.match(await sh(),/\d of 10 goals reached\s+Reached\s+🌱/);await p.locator('.phone').nth(1).screenshot({path:D+'s2.png'});
+ await p.fill('#sumTime','07:15');await p.dispatchEvent('#sumTime','change');await p.click('#sum');assert.match(await p.innerText('#say'),/Senin, 07:15/);
+ await p.click('[data-k=sumOn]');assert(await p.isDisabled('#sum'));assert.deepEqual(errs,[])};
+(async()=>{const b=await chromium.launch();const rs=await Promise.allSettled([web(b,390,'light','s1'),web(b,1200,'dark','s3'),and(b)]);await b.close();rs.forEach(r=>console.log(r.status,r.reason||''));process.exit(rs.some(r=>r.reason)?1:0)})();

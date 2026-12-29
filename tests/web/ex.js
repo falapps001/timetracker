@@ -1,0 +1,17 @@
+// ekspor, backup, restore lewat unduhan dan tahun di Best week
+const {chromium}=require('playwright');const assert=require('assert');const fs=require('fs');const D=__dirname+'/';
+(async()=>{const b=await chromium.launch();try{const p=await b.newPage({viewport:{width:360,height:800},deviceScaleFactor:2});p.setDefaultTimeout(9000);const er=[];p.on('pageerror',e=>er.push(e.message));await p.route(/googleapis|gstatic/,r=>r.abort());
+await p.addInitScript(()=>{window.files=[];const o=URL.createObjectURL;URL.createObjectURL=f=>{f.text().then(t=>files.push([f.name,t]));return o(f)}});
+await p.goto('http://localhost:8769/');await p.waitForSelector('.tile');
+await p.click('[data-v=report]');await p.click('summary:has-text("All activities")');await p.locator('.bars [data-detail=kerja]').last().click();const y=await p.innerText('.rec');console.log(y.replace(/\s+/g,' '));assert.match(y,/\d+ \w+ – \d+ \w+ 20\d\d/);await p.screenshot({path:D+'ex1.png'});await p.click('[data-v=timer]');
+await p.click('[data-do=settings]');await p.evaluate(()=>document.querySelectorAll('.set>details').forEach(d=>d.open=true));await p.waitForTimeout(60);for(const s of ['[data-do=csv]','[data-do=json]','label[for=imp]','.warn-t'])assert(await p.locator(s).isVisible(),s);
+await p.click('[data-do=csv]');await p.waitForFunction(()=>files.length===1);await p.click('[data-do=json]');await p.waitForFunction(()=>files.length===2);await p.waitForTimeout(300);assert.equal(await p.locator('.warn-t').count(),0);
+const [[cn,csv],[jn,json]]=await p.evaluate(()=>files);const J=JSON.parse(json);console.log(cn,csv.split('\r\n').length,'baris |',jn,J.entries.length,'catatan',Math.round(json.length/1024),'KB');assert.equal(csv.split('\r\n').length,J.entries.length+1);console.log(csv.split('\r\n').slice(0,2).join(' / '));
+fs.writeFileSync(D+'bk.json',json);fs.writeFileSync(D+'rusak.json','{"x":1}');await p.locator('.warn-t,[data-do=csv]').first().scrollIntoViewIfNeeded();await p.screenshot({path:D+'ex2.png'});
+const eq=(x,y,l)=>{if(x===y)return;const [a,b]=[JSON.parse(x),JSON.parse(y)],d=[];for(const k of [0,1]){if(a[k].length!==b[k].length)d.push(['panjang',k,a[k].length,b[k].length]);a[k].forEach((v,i)=>{if(JSON.stringify(v)!==JSON.stringify(b[k][i])&&d.length<4)d.push([v,b[k][i]])})}throw new Error(l+': '+JSON.stringify(d).slice(0,400))};const snap=()=>p.evaluate(async()=>{const {S}=await import('./data.js');return JSON.stringify([S.acts.map(a=>[a.id,a.name,a.goals||{},a.sess||0,a.kind||'',!!a.hidden]),S.entries.map(x=>[x.id,x.a,x.s,x.e,x.n,x.w||'',x.l||0]).sort((q,r)=>q[0]<r[0]?-1:1)])});const s0=await snap();
+await p.evaluate(async()=>{const {S,commit}=await import('./data.js');S.entries.splice(100,500);S.acts[0].name='Rusak';await commit()});const s1=await snap();assert.notEqual(s1,s0);
+await p.setInputFiles('#imp',D+'rusak.json');await p.waitForFunction(()=>/not a valid/.test(toast.textContent));eq(await snap(),s1,'langkah1');
+await p.setInputFiles('#imp',D+'bk.json');await p.waitForFunction(()=>/restored/.test(document.getElementById('toast').textContent));eq(await snap(),s0,'langkah2');
+await p.click('#toast button');eq(await snap(),s1,'langkah3');
+await p.setInputFiles('#imp',D+'bk.json');await p.waitForTimeout(1500);await p.reload();await p.waitForSelector('.tile');eq(await snap(),s0,'langkah4');
+assert.deepEqual(er,[]);console.log('ok')}catch(e){console.log('Error',e.stack.slice(0,500));process.exitCode=1}finally{await b.close()}})()

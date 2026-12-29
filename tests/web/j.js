@@ -1,0 +1,13 @@
+const {chromium}=require('playwright');const assert=require('assert');const D=__dirname+'/';
+const web=async b=>{const p=await b.newPage({viewport:{width:390,height:800}});p.setDefaultTimeout(6000);const errs=[];p.on('pageerror',e=>errs.push(e.message));
+ await p.route(/googleapis|gstatic/,r=>r.abort());await p.addInitScript(()=>{if(!localStorage['waktu-open'])localStorage['waktu-open']='{\"goals\":true,\"all\":true}'});await p.goto('http://localhost:8767/');await p.waitForSelector('.tile');const on=()=>p.locator('.tile.on').getAttribute('data-act');
+ await p.click('[data-act=nihonggo]');await p.click('[data-act=internet]');await p.waitForTimeout(300);assert.equal(await on(),'nihonggo');assert.match(await p.innerText('.sheet'),/1:00 over limit/);await p.screenshot({path:D+'j1.png'});
+ await p.click('#f-x');assert.equal(await on(),'nihonggo');await p.click('[data-act=internet]');await p.click('[data-why=bored]');assert.equal(await on(),'internet');
+ await p.click('[data-act=internet]');assert.equal(await p.locator('.sheet').count(),0);assert.equal(await p.locator('.tile.on').count(),0);
+ await p.click('[data-act=scroll-gajelas]');await p.waitForSelector('.tile.on[data-act=scroll-gajelas]',{timeout:12000});assert.equal(await on(),'scroll-gajelas');assert.deepEqual(errs,[])};
+const and=async b=>{const p=await b.newPage({viewport:{width:360,height:900}});p.setDefaultTimeout(6000);const errs=[];p.on('pageerror',e=>errs.push(e.message));
+ await p.route(/googleapis|gstatic/,r=>r.abort());await p.goto('file://'+D+'android2/index.html');const s='.tile[data-id=scroll]',h=()=>p.innerText('#wd'),on=()=>p.locator('.tile.on').count();
+ await p.click(s);for(const x of [60,60,60,60,5])await p.click(`[data-do=adv][data-n="${x}"]`);await p.click(s);assert.equal(await on(),0);
+ await p.click(s);assert.equal(await on(),0);assert.match(await h(),/Limit\s+Tap again/);await p.locator('.phone').first().screenshot({path:D+'j2.png'});
+ await p.waitForTimeout(6300);assert(!/Tap again/.test(await h()));await p.click(s);await p.click(s);assert.equal(await on(),1);assert.deepEqual(errs,[])};
+(async()=>{const b=await chromium.launch();const rs=await Promise.allSettled([web(b),and(b)]);await b.close();rs.forEach(r=>console.log(r.status,r.reason||''));process.exit(rs.some(r=>r.reason)?1:0)})();

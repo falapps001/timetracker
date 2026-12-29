@@ -1,0 +1,7 @@
+{
+  "appId": "io.github.falapps001.timetracker",
+  "appName": "Time Tracker",
+  "webDir": "www",
+  "backgroundColor": "#f3f4f6",
+  "plugins": { "SystemBars": { "initialViewportFitValueHint": "cover" } }
+}

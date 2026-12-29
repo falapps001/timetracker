@@ -116,6 +116,7 @@ Setelah terpasang, buka dari ikonnya → **Settings** → **Sign in** dengan ema
 
 - **Ketuk ubin** = mulai / ganti / berhenti. Timer < 1 menit otomatis dibuang (dianggap salah ketuk).
 - **Tahan ubin** = ubah nama, ikon, warna. **Tahan lalu geser** = pindah posisi.
+- **Target mingguan**: tahan ubin → isi **Minimum** dan/atau **Maximum hours / week** (kosong = tanpa target). Dihitung Senin–Minggu. Garis kecil di ubin menunjukkan progres (merah = lewat batas); rinciannya di **Report → Week**.
 - Sinkron berjalan otomatis. Tombol 🔄 di kanan atas hanya untuk berjaga-jaga.
 - Tanpa internet tetap bisa dipakai; data dikirim otomatis saat online.
 

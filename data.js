@@ -1,16 +1,20 @@
 // Data: salinan lengkap di perangkat (IndexedDB) + sinkronisasi Firebase.
 //
 // Struktur di server (Firestore), semuanya di bawah users/{uid}:
-//   days/{YYYY-MM-DD}  { entries: { [id]: {a,s,e,n,u,del} }, u: <waktu server> }
+//   days/{YYYY-MM-DD}  { entries: { [id]: {a,s,e,n,l,w,u,del} }, u: <waktu server> }
 //                      -> 1 dokumen per hari, bukan per catatan (hemat kuota baca)
-//   meta/acts          { acts: { [id]: {name,icon,color,order,hidden,u} }, u }
+//   meta/acts          { acts: { [id]: {name,icon,color,order,hidden,goals,sess,kind,u} }, u }
+//                      -> goals: { 'YYYY-MM-DD' (Senin mulai berlaku): {min,max} } jam per minggu, 0 = tidak ada
+//                      -> sess: batas sesi bawaan, l: batas sesi catatan itu (menit, 0 = tidak ada)
+//                      -> w: alasan tetap mulai saat batas mingguan sudah habis ('' = tidak ada)
 //   devices/{deviceId} { name, last }
 //
 // Sinkronisasi hanya mengambil dokumen hari yang berubah sejak sinkron terakhir
 // (field `u` > cursor). Perubahan lokal masuk antrean (outbox) di IndexedDB dulu,
 // jadi aman saat offline atau aplikasi ditutup sebelum sempat terkirim.
 
-import { CONFIG, SDK, EMULATOR } from './firebase-config.js';
+import * as Native from './native.js';
+import { CONFIG, SDK, EMULATOR, PUSH_URL } from './firebase-config.js';
 
 export const DEFAULT_ACTS = [
   ['kerja', 'Kerja', '💼', '#4F7CE8'],
@@ -65,6 +69,8 @@ export const sync = {
 };
 let onChange = () => {}, onStatus = () => {};
 export function listen(change, status) { onChange = change; onStatus = status; }
+let onSaveFail = () => {};
+export function onFail(fn) { onSaveFail = fn; }   // penyimpanan di perangkat ini gagal
 const setStatus = (st, err = '') => { sync.status = st; sync.error = err; onStatus(); };
 
 /* ---------------- util ---------------- */
@@ -106,15 +112,19 @@ async function kvSet(k, v) { if (!idb) { mem.kv.set(k, v); return; } return tx([
 
 /* ---------------- deteksi perubahan lokal ---------------- */
 // UI cukup mengubah S lalu memanggil commit(); di sini dicari apa yang berubah.
-const sigE = x => `${x.a}|${x.s}|${x.e}|${x.n}`;
-const sigA = a => `${a.name}|${a.icon}|${a.color}|${a.order}|${a.hidden ? 1 : 0}`;
+const sigE = x => `${x.a}|${x.s}|${x.e}|${x.n}|${x.l || 0}|${x.w || ''}`;
+const sigA = a => `${a.name}|${a.icon}|${a.color}|${a.order}|${a.hidden ? 1 : 0}|${JSON.stringify(a.goals || {})}|${a.sess || 0}|${a.kind || ''}`;
+// Target jam per minggu. Kosong ({}) bila belum diketahui, supaya data lama tidak menimpa target yang sudah ada.
+export const goalOf = a => ({ ...(a.sess === undefined ? {} : { sess: +a.sess || 0 }),
+  ...(a.kind === undefined ? {} : { kind: ['good', 'bad'].includes(a.kind) ? a.kind : '' }), ...(!a.goals ? {} : { goals: Object.fromEntries(Object.entries(a.goals)
+  .filter(([k]) => /^\d{4}-\d\d-\d\d$/.test(k)).map(([k, g]) => [k, { min: +g?.min || 0, max: +g?.max || 0 }])) }) });
 let prevE = new Map(), prevA = new Map();
 function snapshotPrev() {
   prevE = new Map(S.entries.map(x => [x.id, { sig: sigE(x), day: dayKey(x.s) }]));
   prevA = new Map(S.acts.map(a => [a.id, sigA(a)]));
 }
-const recE = x => ({ a: x.a, s: x.s, e: x.e ?? null, n: x.n || '', u: x.u, del: false });
-const recA = a => ({ name: a.name, icon: a.icon, color: a.color, order: a.order, hidden: !!a.hidden, u: a.u });
+const recE = x => ({ a: x.a, s: x.s, e: x.e ?? null, n: x.n || '', l: x.l || 0, w: x.w || '', u: x.u, del: false });
+const recA = a => ({ name: a.name, icon: a.icon, color: a.color, order: a.order, hidden: !!a.hidden, ...goalOf(a), u: a.u });
 
 export function commit() {
   S.acts.forEach((a, i) => { a.order = i; });
@@ -131,6 +141,7 @@ export function commit() {
     del.push(id); S.tombs[id] = now;
     ops.push({ k: 'd', day: p.day, id, rec: { del: true, u: now } });
   }
+  const oldE = prevE, oldA = prevA;
   let actsChanged = false;
   for (const a of S.acts) if (prevA.get(a.id) !== sigA(a)) {
     a.u = now; actsChanged = true; ops.push({ k: 'a', id: a.id, rec: recA(a) });
@@ -138,7 +149,13 @@ export function commit() {
   snapshotPrev();
   if (!ops.length) return Promise.resolve();
   sync.pending += 1;
-  const done = persistLocal(put, del, actsChanged || del.length, ops).then(() => flushSoon());
+  const done = persistLocal(put, del, actsChanged || del.length, ops).then(() => { flushSoon(); return true; }, err => {
+    // anggap belum tersimpan, supaya commit berikutnya mencoba lagi
+    const back = (now, old, id) => old.has(id) ? now.set(id, old.get(id)) : now.delete(id);
+    [...put.map(x => x.id), ...del].forEach(id => back(prevE, oldE, id));
+    ops.forEach(o => { if (o.k === 'a') back(prevA, oldA, o.id); });
+    sync.pending -= 1; onStatus(); onSaveFail(err); return false;
+  });
   onStatus();
   return done;
 }
@@ -151,7 +168,7 @@ async function persistLocal(put, del, metaChanged, ops) {
   }
   await tx(['entries', 'kv', 'outbox'], 'readwrite', t => {
     const es = t.objectStore('entries');
-    put.forEach(x => es.put({ id: x.id, a: x.a, s: x.s, e: x.e ?? null, n: x.n || '', u: x.u || 0 }));
+    put.forEach(x => es.put({ id: x.id, a: x.a, s: x.s, e: x.e ?? null, n: x.n || '', l: x.l || 0, w: x.w || '', u: x.u || 0 }));
     del.forEach(id => es.delete(id));
     if (metaChanged) {
       t.objectStore('kv').put(S.acts.map(a => ({ ...a })), 'acts');
@@ -188,7 +205,7 @@ function applyDay(dayId, entries, resend) {
         : { k: 'd', day: dayId, id, rec: { del: true, u: local.u } });  // sudah pindah ke hari lain
       continue;
     }
-    const x = { id, a: r.a, s: r.s, e: r.e ?? null, n: r.n || '', u: r.u };
+    const x = { id, a: r.a, s: r.s, e: r.e ?? null, n: r.n || '', l: +r.l || 0, w: r.w || '', u: r.u };
     if (local) Object.assign(local, x); else { S.entries.push(x); byId.set(id, x); }
     put.push(x); changed++;
   }
@@ -198,8 +215,10 @@ function applyActs(remote, resend) {
   let changed = false;
   for (const [id, r] of Object.entries(remote || {})) {
     const local = S.acts.find(a => a.id === id);
-    if (local && (local.u || 0) >= r.u) { if ((local.u || 0) > r.u) resend.push({ k: 'a', id, rec: recA(local) }); continue; }
-    const a = { id, name: r.name, icon: r.icon, color: r.color, order: r.order ?? 99, hidden: !!r.hidden, u: r.u };
+    // versi aplikasi < 1.4 menyimpan aktivitas tanpa target: lengkapi dari server walau `u` sama
+    const lacksGoal = local && local.u === r.u && !local.goals && r.goals;
+    if (local && (local.u || 0) >= r.u && !lacksGoal) { if ((local.u || 0) > r.u) resend.push({ k: 'a', id, rec: recA(local) }); continue; }
+    const a = { id, name: r.name, icon: r.icon, color: r.color, order: r.order ?? 99, hidden: !!r.hidden, ...goalOf(r), u: r.u };
     if (local) Object.assign(local, a); else S.acts.push(a);
     changed = true;
   }
@@ -221,11 +240,11 @@ function normalizeRunning() {
 let fb = null, unsubDays = null, unsubActs = null, cursor = 0, firstServer = null, lastDeviceMark = 0;
 
 async function loadFirebase() {
-  const base = `https://www.gstatic.com/firebasejs/${SDK}/`;
+  const base = Native.on ? new URL('firebase/', import.meta.url).href : `https://www.gstatic.com/firebasejs/${SDK}/`; // di Android ikut di dalam APK
   const files = ['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js'].map(f => base + f);
   const [app, auth, fs] = await Promise.all(files.map(f => import(f)));
   // simpan library ke cache supaya aplikasi tetap bisa sinkron walau dibuka saat offline
-  try { caches.open('sdk-' + SDK).then(c => Promise.all(files.map(f => c.match(f).then(m => m || c.add(f))))).catch(() => {}); } catch {}
+  if (!Native.on) try { caches.open('sdk-' + SDK).then(c => Promise.all(files.map(f => c.match(f).then(m => m || c.add(f))))).catch(() => {}); } catch {}
   const fapp = app.initializeApp(CONFIG);
   const a = auth.getAuth(fapp);
   const db = fs.initializeFirestore(fapp, { localCache: fs.memoryLocalCache() });
@@ -266,15 +285,17 @@ function listenDays() {
       changed += r.changed; put.push(...r.put); del.push(...r.del);
       const u = d.u ? d.u.seconds * 1e6 + Math.floor(d.u.nanoseconds / 1e3) : 0; if (u > maxU) maxU = u;
     }
+    let saved = Promise.resolve();
     if (changed) {
       const fixed = normalizeRunning();
       snapshotPrev();
-      persistLocal(put, del, true, null);
+      saved = persistLocal(put, del, true, null);
       if (fixed) commit();
       onChange();
     }
     queueOps(resend);
-    if (maxU > cursor) { cursor = maxU; kvSet('cursor', cursor); }
+    if (maxU > cursor) { cursor = maxU; saved.then(() => kvSet('cursor', maxU)).catch(onSaveFail); }   // gagal disimpan: ambil lagi dari server lain kali
+    else saved.catch(onSaveFail);
     if (!snap.metadata.fromCache) { resolveFirst(); markSynced(); }
   }, onSyncError);
 }
@@ -338,9 +359,29 @@ export function flush() {
     if (idb) await tx(['outbox'], 'readwrite', t => { const st = t.objectStore('outbox'); keys.forEach(k => st.delete(k)); });
     else keys.forEach(k => mem.outbox.delete(k));
     sync.pending = 0; setStatus('idle'); markSynced();
+    ping();
     return true;
   })().catch(err => { onSyncError(err); return false; }).finally(() => { flushing = null; });
   return flushing;
+}
+
+// beri tahu perangkat Android supaya widget dan notifikasinya langsung ikut (lihat worker/)
+async function ping() {
+  if (!PUSH_URL) return;
+  try { await fetch(PUSH_URL, { method: 'POST', headers: { Authorization: 'Bearer ' + await fb.auth.currentUser.getIdToken() }, body: sync.deviceId }); } catch {}
+}
+// yang dibutuhkan Android untuk sinkron saat aplikasi tertutup
+export const nativeAuth = () => !sync.user || !fb?.auth.currentUser ? null
+  : { uid: sync.user.uid, token: fb.auth.currentUser.refreshToken, key: CONFIG.apiKey, project: CONFIG.projectId, device: sync.deviceId, cursor, push: PUSH_URL };
+// perubahan dari widget: [{k, id, u, rec}] dengan rec null = dihapus
+export async function applyNative(ops) {
+  for (const { id, u, rec } of ops) {
+    const x = S.entries.find(y => y.id === id);
+    if (x ? (x.u || 0) > u : S.tombs[id] >= u) continue;       // di sini sudah lebih baru
+    if (!rec) S.entries = S.entries.filter(y => y !== x);
+    else if (x) Object.assign(x, rec); else S.entries.push({ id, ...rec });
+  }
+  if (await commit() === false) throw new Error('not saved');   // jangan dikonfirmasi: Android menyimpannya sampai berhasil
 }
 
 /* ---------------- tombol sinkron ---------------- */
@@ -415,7 +456,10 @@ export async function restoreDevice(d) {
   await fb.fs.setDoc(ref('devices', d.id), { name: d.name, last: fb.fs.Timestamp.fromMillis(d.last || Date.now()) });
 }
 
+let model = '';
+export const setModel = m => { model = m; };
 export function deviceName() {
+  if (model) return `Android · ${model}`;
   const u = navigator.userAgent;
   const ipad = /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1);
   const os = /iPhone/.test(u) ? 'iPhone' : ipad ? 'iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows'
@@ -465,7 +509,6 @@ export async function init() {
   if (idb) sync.pending = await P(idb.transaction('outbox').objectStore('outbox').count());
   snapshotPrev();
   sync.ready = true;
-
   if (CONFIG) await startFirebase();
   addEventListener('online', () => {
     if (CONFIG && !fb) return startFirebase();          // gagal dimuat saat offline: coba lagi

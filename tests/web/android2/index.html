@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Time Tracker Android: pratinjau</title>
+<meta name="claude:search" content="Interactive mock-up of an Android time tracker: two compact home screen widgets (start a timer, weekly goal progress), its notifications and the settings page, shown as three phones on a sky blue ground. Tap a widget tile to start a timer, move the simulated clock forward and watch pace forecasts, limit warnings and goal reminders appear. Uses sample data.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#4fb3e8,#0f3048);--ink:light-dark(#10223a,#e9f4fb);--frame:light-dark(#10223a,#05111b);
+--app:light-dark(#f3f4f6,#0a0b0d);--card:light-dark(#fff,#15171b);--raise:light-dark(#e7e9ee,#262a32);--fg:light-dark(#121418,#eef0f3);--mut:light-dark(#5c626d,#9aa0ab);--line:light-dark(#dcdfe5,#2a2e36);--red:light-dark(#cf2f34,#ff7479);--soon:light-dark(#a65300,#ffb066)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+main{max-width:1200px;margin:auto;padding:32px 16px 48px}
+h1{font:600 clamp(32px,5vw,46px)/1.05 'Space Grotesk',sans-serif;margin:0 0 10px;text-wrap:balance}
+main>p{max-width:64ch;margin:0}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:32px 28px;margin-top:28px;align-items:start}
+section{max-width:370px;width:100%;margin:auto;margin-top:0}
+h2{font:600 21px/1.2 'Space Grotesk',sans-serif;margin:0 0 4px}
+section>p{margin:0 0 14px;font-size:15px;min-height:3em}
+.phone{position:relative;height:660px;border:9px solid var(--frame);border-radius:38px;overflow:hidden;background:var(--app);color:var(--fg);font-size:14px;line-height:1.35}
+.bar{position:relative;z-index:2;display:flex;justify-content:space-between;padding:10px 20px 6px;font:600 14px 'Space Grotesk',sans-serif}
+.home{background:linear-gradient(#14385c,#d9785a 62%,#f3b36b);color:#fff}
+.home>svg{position:absolute;inset:auto 0 0;width:100%;height:46%}
+.ws{position:relative;display:flex;flex-wrap:wrap;gap:8px;margin:136px 8px 0}
+.wd{position:relative;width:100%;padding:8px;border-radius:20px;background:var(--card);color:var(--fg)}
+.ws .half{width:calc(50% - 4px)}
+.mut{color:var(--mut);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;height:92px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;border-radius:12px}.grid::-webkit-scrollbar{display:none}
+.sb{position:absolute;right:3px;top:14px;height:80px;width:2px;border-radius:2px;background:var(--raise)}.sb i{position:absolute;left:0;width:100%;border-radius:2px;background:var(--mut)}
+.tile{position:relative;border:0;border-radius:12px;height:44px;padding:4px 3px 0;text-align:center;display:flex;flex-direction:column;font-size:10.5px;line-height:1.2;font-weight:500;background:color-mix(in srgb,var(--c) 20%,var(--card));overflow:hidden}
+.tile .nm{margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile .tp{height:17px;display:flex;justify-content:center;align-items:center;gap:3px;font:600 10.5px/1 'Space Grotesk',sans-serif;font-variant-numeric:tabular-nums}
+.tile .tp span{font-size:17px;line-height:1}.tile .tp small{font:500 10px/1 Inter,sans-serif}.tile.ask{background:var(--card)}.tile.ask .nm,.tile.ask small{color:var(--red);font-weight:600}
+@media(max-width:400px){.phone{margin-inline:-10px}}
+.gw{position:relative;padding:8px 10px;border-radius:20px;background:var(--card);color:var(--fg);width:100%}.gw .sb{height:68px}
+.gs{height:80px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}.gs::-webkit-scrollbar{display:none}
+.gl{display:grid;grid-template-columns:1fr 1fr;gap:7px 16px;width:100%;padding:0;border:0;background:none;color:inherit;text-align:left}.half .gl{grid-template-columns:1fr}
+.gw .l>:first-child{width:16px;text-align:center}.gw .l>:nth-child(2){font-weight:500}.gw .l i{font-style:normal;font-weight:400;color:var(--mut)}.gw .l{display:flex;gap:6px;align-items:center;font-size:11.5px;line-height:15px;white-space:nowrap;font-variant-numeric:tabular-nums}.gw .l small{flex:none;margin-left:auto;font-size:11px;color:var(--mut)}.gw .l small.ok{color:light-dark(#1b7a53,#5fd0a0)}
+.gw .b{display:block;height:4px;border-radius:2px;background:var(--raise);margin-top:3px;overflow:hidden}.gw .b i{display:block;height:100%;border-radius:2px;background:var(--mut)}
+.gw .ok .b i{background:#1f8a5e}.gw .warn .b i{background:#e8890c}.gw .over .b i{background:#e5484d}
+.szl{margin:14px 0 0;font-size:14px;font-weight:500}
+.tile.on{background:var(--c);color:#fff}
+.tile.over{box-shadow:inset 0 0 0 1.5px #e5484d}.tile.over .pg{display:none}
+.pg{position:absolute;left:8px;right:8px;bottom:3px;height:3px;border-radius:2px;background:color-mix(in srgb,var(--c) 28%,var(--card));overflow:hidden}
+.pg i{display:block;height:100%;background:color-mix(in srgb,var(--fg) 50%,transparent)}.ok .pg i{background:#1f8a5e}.tile.on .pg{background:#ffffff4d}.tile.on .pg i{background:#fff}.over .pg i{background:#e5484d}
+.red{color:var(--red)!important}
+.soon{color:var(--soon)!important}.warn .pg i{background:#e8890c}
+.tile.sug{box-shadow:inset 0 0 0 1.5px var(--fg)}
+.hu{position:absolute;z-index:5;top:36px;left:10px;right:10px}
+.n{display:grid;grid-template-columns:36px 1fr;gap:10px;width:100%;text-align:left;border:0;border-radius:20px;padding:13px;background:var(--card);color:var(--fg);margin-bottom:8px}
+.hu .n{box-shadow:0 8px 24px #0006}
+.n .ic{width:36px;height:36px;border-radius:50%;background:var(--raise);display:grid;place-items:center;font-size:19px}
+.n small{color:var(--mut);font-size:13px}.n b{display:block;font-weight:600;line-height:1.3}.n p{margin:2px 0 0;color:var(--mut)}
+.n em{display:block;font-style:normal;font-size:12px;color:var(--mut);margin:9px 0 2px}
+.nr{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;line-height:24px;font-size:14px}.nr strong{font-weight:500;font-variant-numeric:tabular-nums}.is{display:flex;flex-wrap:wrap;gap:4px 9px;line-height:24px;font-size:15px}.is .mut{font-size:13px}
+.shade{padding:12px;height:calc(100% - 34px);overflow:auto}
+.empty{padding:36px 18px;text-align:center;color:var(--mut)}
+.set{height:calc(100% - 34px);overflow:auto;padding:6px 12px 24px}
+.set h3{font-size:23px;margin:4px 4px 12px}.set h4{font-size:13px;color:var(--mut);margin:18px 4px 7px;font-weight:500}
+.card{background:var(--card);border-radius:16px;padding:0 14px}
+.it{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;min-height:58px;border-bottom:1px solid var(--line)}
+.it.col{display:block}.it:last-child{border:0}.it b{display:block;font-weight:500}
+.sw{flex:none;width:50px;height:44px;border:0;background:none;padding:8px 0}
+.sw i{display:block;height:28px;border-radius:14px;background:var(--raise);padding:4px;box-shadow:inset 0 0 0 1px var(--mut)}
+.sw i::before{content:"";display:block;width:20px;height:20px;border-radius:50%;background:var(--mut);transition:transform .15s}
+.sw[aria-checked=true] i{background:#1f9d8a;box-shadow:none}.sw[aria-checked=true] i::before{transform:translateX(22px);background:#fff}
+.ch{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ch button{border:1.5px solid transparent;background:var(--raise);border-radius:11px;min-height:44px;padding:0 11px}
+.ch.d{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.ch.d button{padding:0;font-size:13px}
+.ch button[aria-pressed=true]{background:var(--fg);color:var(--card)}
+.off{opacity:.45}
+input[type=time]{font-size:16px;height:44px;border:0;border-radius:11px;padding:0 10px;background:var(--raise)}
+.fix{border:0;border-radius:11px;min-height:44px;padding:0 12px;background:var(--raise);font-weight:500;flex:none}
+.sim{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px}
+.sim button{flex:1 1 auto;min-height:46px;border:0;border-radius:12px;padding:0 14px;background:var(--frame);color:#fff;font-weight:500}
+.sim button.alt{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.sim button:disabled{opacity:.45;cursor:default}
+.say{min-height:3em;margin:10px 0 0;font-size:15px}
+/* ukuran widget */
+.sz{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:14px}
+.sz button{min-height:46px;border:0;border-radius:12px;background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink);font-weight:500}
+.sz button[aria-pressed=true]{background:var(--frame);color:#fff;box-shadow:none}
+.half .grid{grid-template-columns:1fr 1fr}
+.szl+.sz{margin-top:6px;grid-template-columns:repeat(3,1fr)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.lg{width:12px;height:12px;margin-right:4px;vertical-align:-1px}.home>.ap{position:absolute;bottom:26px;left:0;right:0;text-align:center;font-size:12px;text-shadow:0 1px 3px rgb(0 0 0/.5)}.ap svg{display:block;width:54px;height:54px;margin:0 auto 5px}
+</style>
+</head>
+<body>
+<main>
+<h1>Time Tracker di Android</h1>
+<p>Ada dua widget: satu untuk memulai aktivitas, satu untuk memantau target mingguan. Ketuk ubin Scroll, lalu majukan waktunya. Ubah pengaturan di HP ketiga dan notifikasinya ikut berubah. Semua angka adalah data contoh.</p>
+<div class="row">
+<section><h2>Widget</h2><p>Satu ketukan memulai atau menghentikan timer, tanpa membuka aplikasi. Geser tiap widget ke atas untuk melihat sisanya.</p>
+  <div class="phone home"><div class="bar"><span class="clk"></span><span>82%</span></div>
+    <svg viewBox="0 0 340 300" preserveAspectRatio="none" aria-hidden="true"><path d="M0 130 70 60l60 60 70-100 140 130v150H0z" fill="#8a4a58"/><path d="M0 190q80-60 170-10t170-20v140H0z" fill="#4b3350"/><path d="M0 245q90-40 180 0t160-10v65H0z" fill="#241f38"/></svg>
+    <div class="hu" id="hu" role="status"></div><div class="ws"><div class="wd" id="wd"></div><div class="gw" id="gw"></div></div><div class="ap"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="116" fill="#f3f4f6"/><path d="M142 100h62a42 42 0 0 1 42 42v62a42 42 0 0 1-42 42h-62a42 42 0 0 1-42-42v-62a42 42 0 0 1 42-42ZM142 266h62a42 42 0 0 1 42 42v62a42 42 0 0 1-42 42h-62a42 42 0 0 1-42-42v-62a42 42 0 0 1 42-42ZM308 266h62a42 42 0 0 1 42 42v62a42 42 0 0 1-42 42h-62a42 42 0 0 1-42-42v-62a42 42 0 0 1 42-42Z" fill="#111318"/><circle cx="339" cy="173" r="73" fill="#ff5a36"/><path d="M339 134V173L364 190" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/></svg>Time Tracker</div></div>
+  <p class="szl">Widget aktivitas</p><div class="sz" id="sz" role="group" aria-label="Ukuran widget aktivitas: kolom kali baris"></div>
+  <p class="szl">Widget target</p><div class="sz" id="gz" role="group" aria-label="Ukuran widget target: kolom kali baris"></div>
+  <div class="sim"><button data-do="adv" data-n="5">+5 menit</button><button data-do="adv" data-n="15">+15 menit</button><button data-do="adv" data-n="60">+1 jam</button><button data-do="jump" data-to="next" id="next">Lompat ke rencana pagi</button><button data-do="jump" data-to="sum" id="sum">Lompat ke ringkasan Senin</button><button class="alt" data-do="reset">Ulangi</button></div>
+  <p class="say" id="say" role="status"></p></section>
+<section><h2>Notifikasi</h2><p>Rencana pagi, peringatan batas, dan ringkasan Senin terkumpul di panel HP.</p>
+  <div class="phone"><div class="bar"><span class="clk"></span><span>82%</span></div><div class="shade" id="shade"></div></div></section>
+<section><h2>Pengaturan</h2><p>Untuk mencoba efeknya di sini. Halaman Settings yang lengkap ada di artifact aplikasi.</p>
+  <div class="phone"><div class="bar"><span class="clk"></span><span>82%</span></div><div class="set" id="set"></div></div></section>
+</div>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i),KEY='waktu-android-pratinjau-8';
+const ACTS=[['scroll','Scroll Gajelas','📱','#7a5cc4',0,10],['nihonggo','Nihonggo','⛩️','#c8443f',7,0],['self','Self Develop­ment','🌱','#24835a',5,0],['baca','Baca Buku','📖','#35783f',2,0],
+ ['kerja','Kerja','💼','#3c67cf',35,0],['sholat','Sholat','🕌','#17806f',0,0],['makan','Makan','🍽️','#b3661b',0,0],['tidur','Tidur','😴','#5151c4',0,0],['piano','Piano','🎹','#7444bd',1,0],['masak','Masak Kora2','🍳','#9a6a12',0,0],
+ ['olahraga','Olahraga','🏃','#b8512f',3,0],['internet','Internet','🌐','#2f6f9f',0,5],['keluarga','Keluarga','👨‍👩‍👧','#a8447a',4,0],['jalan','Perjalanan','🚌','#55702a',0,0],['mandi','Mandi','🚿','#2a7d8c',0,0],['bersih','Bersih-bersih','🧹','#7a6138',1,0]]
+ .map(([id,name,icon,c,min,max])=>({id,name,icon,c,min:min*60,max:max*60}));
+const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],HARI=['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'];
+const act=id=>ACTS.find(a=>a.id===id),pad=n=>String(n).padStart(2,'0'),dur=m=>Math.floor(m/60)+':'+pad(m%60),clock=m=>pad(Math.floor(m%1440/60))+':'+pad(m%60);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// jam simulasi: menit sejak Senin 00:00
+// past: menit per hari, 7 hari sebelum hari ini (kemarin dulu); dipakai untuk pace
+const fresh=()=>({now:2*1440+1200,used:{scroll:360,nihonggo:90,self:90,baca:60,kerja:1272,piano:60,olahraga:60,internet:110,keluarga:100,bersih:20},today:{scroll:120,kerja:422,baca:12,internet:30},past:{scroll:[120,120,120,120,120,120,120],nihonggo:[45,45,45,45,45,45,45],self:[45,45,45,45,45,45,45],baca:[30,30,30,30,30,30,30],kerja:[430,420,0,0,480,470,460],piano:[30,30,0,0,20,0,10],olahraga:[30,30,0,40,0,30,30],internet:[40,40,40,40,40,40,40],keluarga:[50,50,60,60,20,20,20],bersih:[0,20,40,0,0,0,0]},told:{},last:null,before:{scroll:900,nihonggo:255,self:330,baca:200,kerja:2300,piano:50,olahraga:120,internet:270,keluarga:250,bersih:60},run:null,el:0,sec:0,notes:[],head:null});
+const prefs=()=>({v:8,maxOn:true,paceOn:true,lead:15,hitOn:true,sumOn:true,sessOn:true,sess:{scroll:30},sumTime:'08:00',minOn:true,days:[0,1,2,3,4,5,6],time:'06:30',sel:['scroll','nihonggo','self','baca','kerja','sholat','makan','tidur','piano','masak','olahraga','internet','keluarga','jalan','mandi','bersih'],bg:false,backup:true});
+let S={...fresh(),...prefs()},say='';
+const used=a=>S.used[a.id]||0;
+// perkiraan dari rata-rata 7 hari terakhir
+function info(a){
+  const u=used(a),p=S.past[a.id]||[0,0,0,0,0,0,0],f=S.now%1440/1440,d=(10080-S.now)/1440,last=d<=1;
+  const pace=((S.today[a.id]||0)+p.slice(0,6).reduce((s,x)=>s+x,0)+p[6]*(1-f))/7;
+  if(a.max){const left=a.max-u;if(left<0)return{cls:'red',text:`${dur(-left)} over limit`};
+    if(!left)return{cls:'red',text:'Limit reached'};
+    const days=pace?left/pace:Infinity;if(days<d){const o=Math.floor((S.now+days*1440)/1440),t=Math.floor(S.now/1440);
+      return{cls:'soon',warn:true,out:o===t?'today':DAYS[o],keep:last?dur(left)+' today':dur(Math.floor(left/d))+'/day',get text(){return`Runs out ${this.out} · keep to ${this.keep}`}}}
+    return{cls:'',text:`On pace · ${dur(left)} left`}}
+  if(a.min){const g=a.min-u;return{cls:'',text:g<=0?'Goal reached':u+pace*d>=a.min?`On pace · ${dur(g)} to go`:last?`${dur(g)} to go today`:`Need ${dur(Math.ceil(g/d))}/day to reach ${a.min/60}h`}}
+  return{cls:'',text:'Running'};
+}
+// tag sama = notifikasi baru menggantikan yang lama, seperti di Android
+function note(icon,title,body,red,tag=title){S.notes=S.notes.filter(n=>n.tag!==tag);const n={tag,icon,title,body,red,at:DAYS[Math.floor(S.now/1440)]+' '+clock(S.now)};S.notes.unshift(n);S.notes=S.notes.slice(0,12);S.head=n}
+function limit(a,started){
+  if(!a.max||!S.maxOn)return;const left=a.max-used(a),i=info(a),t=Math.floor(S.now/1440);
+  if(S.paceOn&&i.warn&&left>S.lead&&S.told[a.id]!==t){S.told[a.id]=t;note(a.icon,`${a.name}: runs out ${i.out}`,`${dur(left)} left · keep to ${i.keep}`,false,a.id);return}
+  if(started&&left<=0)return;
+  if(left===0){if(S.hitOn)note(a.icon,`${a.name}: limit reached`,`${dur(used(a))} of ${a.max/60}h this week`,true,a.id)}
+  else if(left>0&&(left===S.lead||(started&&left<S.lead)))note(a.icon,`${a.name}: ${left} min left`,`${dur(used(a))} of ${a.max/60}h this week`,false,a.id);
+}
+// kebiasaan harian contoh, dipakai saat melompati hari
+const HABIT={scroll:120,nihonggo:45,self:45,baca:30,kerja:450,piano:15,olahraga:25,internet:40,keluarga:35,bersih:10};
+function summary(){
+  const [h,m]=S.sumTime.split(':').map(Number);
+  if(!S.sumOn||!S.last||S.now!==h*60+m)return false;
+  const goals=ACTS.filter(a=>a.min||a.max).map(a=>{const u=S.last[a.id]||0;return{a,u,t:a.max&&u>a.max?`${dur(u-a.max)} over`:u<a.min?`${dur(a.min-u)} short`:''}});
+  const miss=goals.filter(g=>g.t),big=goals.map(g=>[g.a,g.u-(S.before[g.a.id]||0)]).sort((p,q)=>Math.abs(q[1])-Math.abs(p[1]))[0];
+  const ok=goals.filter(g=>!g.t),row=(a,v,c='')=>({i:a.icon,n:a.name,v,c});
+  note('📊',`Last week: ${ok.length} of ${goals.length} goals reached`,[...(ok.length?[{h:'Reached'},{icons:ok.map(g=>[g.a.icon,g.a.name])}]:[]),...(miss.length?[{h:'Missed'},...miss.map(g=>row(g.a,g.t,/over/.test(g.t)?'red':''))]:[]),...(big[1]?[{h:'Biggest change'},row(big[0],`${big[1]>0?'↑':'↓'} ${dur(Math.abs(big[1]))}`)]:[])],false,'sum');
+  return true;
+}
+function plan(){
+  // jatah hari ini = sisa target dibagi sisa hari; yang masih aman tidak ditulis
+  const dl=7-Math.floor(S.now/1440),todo=[],lim=[];
+  for(const a of ACTS){const u=used(a),i=info(a),row=(v,c,o)=>({i:a.icon,n:a.name,v,c,o});
+    if(a.max){if(u>=a.max)lim.push(row('used up','red',0));else if(i.warn){const m=Math.floor((a.max-u)/dl);lim.push(row(`max ${dur(m)}`,'',1))}}
+    else if(a.min&&u<a.min){const m=Math.ceil((a.min-u)/dl);todo.push(row(dur(m),'',m))}}
+  // tinggi notifikasi Android terbatas: paling banyak 5 baris; yang terbesar dulu
+  todo.sort((p,q)=>q.o-p.o);lim.sort((p,q)=>p.o-q.o);const more=todo.length>5?todo.splice(4):[];
+  return [...(todo.length?[{h:'To do'},...todo]:[]),...(more.length?[{more:more.length,icons:more.map(x=>[x.i,x.n])}]:[]),...(lim.length?[{h:'Limits'},...lim]:[])];
+}
+function remind(){
+  const [h,m]=S.time.split(':').map(Number);
+  if(!S.minOn||!S.days.includes(Math.floor(S.now/1440))||S.now%1440!==h*60+m)return false;
+  const l=plan();if(l.length)note('🎯',"Today's plan",l,false,'plan');
+  return true;
+}
+// target minimum yang paling tertinggal dan ada di widget
+const SIZES={'4x1':8,'2x1':4},GSIZES={'4x1':6,'2x1':3,off:0};
+// jatah hari ini: sisa target dibagi sisa hari, dikurangi yang sudah dikerjakan hari ini
+function share(a){const u=used(a),d=S.today[a.id]||0,dl=7-Math.floor(S.now/1440),n=((a.max||a.min)-(u-d))/dl-d;
+  if(a.max)return u>a.max?{c:'over',t:dur(u-a.max)+' over',k:'red',o:0}:{c:info(a).warn||u===a.max?'warn':'',t:dur(Math.max(0,Math.floor(n)))+' left',k:info(a).warn||u===a.max?'soon':'',o:info(a).warn?1:3};
+  return u>=a.min?{c:'ok',t:'✓ Reached',k:'ok',o:5}:n>0?{c:'',t:dur(Math.ceil(n))+' to do',k:'',o:2}:{c:'',t:'✓ Today',k:'ok',o:4}}
+// semua aktivitas bisa digeser; yang sedang jalan pindah ke depan hanya kalau tidak ada di layar pertama
+const seen=()=>S.sel.slice(0,SIZES[S.size||'4x1']),far=()=>S.run&&!seen().includes(S.run),shown=()=>far()?[S.run,...S.sel.filter(x=>x!==S.run)]:S.sel;
+// nama panjang disingkat per kata, bukan dipotong: Self Development jadi Self Dev.
+const brief=(n,max)=>{n=n.replaceAll('\u00ad','');return n.length<max?n:n.split(' ').slice(0,2).map((w,i)=>i&&w.length>4?w.slice(0,3)+'.':w).join(' ')};
+const swap=id=>{const need=a=>/^Need|to go today/.test(info(a).text)&&!/^On/.test(info(a).text)?a.min-used(a):0;
+  return ACTS.filter(a=>a.id!==id&&a.id!==S.run&&a.min&&!a.max&&seen().includes(a.id)&&need(a)>0).sort((p,q)=>need(q)-need(p))[0]};
+// batas sesi bawaan per aktivitas (menit)
+function session(){const l=S.sess[S.run];if(S.sessOn&&l&&S.el===l){const a=act(S.run);note(a.icon,`${a.name}: session over`,`${dur(l)} done · timer still running`,false,'s'+a.id)}}
+function minute(skip){
+  if(skip&&S.now%1440===1439)for(const k in HABIT){if(k==='kerja'&&S.now>=5*1440)continue;const n=Math.max(0,HABIT[k]-(S.today[k]||0));S.used[k]=(S.used[k]||0)+n;S.today[k]=(S.today[k]||0)+n}
+  S.now++;
+  if(S.now%1440===0){for(const a of ACTS)S.past[a.id]=[S.today[a.id]||0,...(S.past[a.id]||[0,0,0,0,0,0,0])].slice(0,7);S.today={}}
+  if(S.now>=10080){if(S.last)S.before=S.last;S.last=S.used;S.now=0;S.used={};S.told={}}
+  if(S.run){S.el++;S.used[S.run]=(S.used[S.run]||0)+1;S.today[S.run]=(S.today[S.run]||0)+1;limit(act(S.run));session()}
+  return{sum:summary(),next:remind()};
+}
+let askT,top0=false;
+function tap(id){const a=act(id);say='';clearTimeout(askT);
+  // batas habis: ketukan pertama bertanya, ketukan kedua memulai
+  if(S.run!==id&&a.max&&used(a)>=a.max&&S.ask!==id){S.ask=id;askT=setTimeout(()=>{S.ask=null;draw()},6000);return}
+  S.ask=null;if(S.run===id){S.run=null}else{S.run=id;S.el=0;S.sec=0;S.head=null;limit(act(id),true);top0=far()}}
+const sw=(k,l)=>`<button class="sw" role="switch" aria-checked="${S[k]}" aria-label="${l}" data-do="sw" data-k="${k}"><i></i></button>`;
+function draw(){
+  const key=document.activeElement?.dataset?.f;
+  document.querySelectorAll('.clk').forEach(e=>e.textContent=clock(S.now));
+  const q=S.ask&&act(S.ask),sg=q&&swap(q.id),z=S.size||'4x1',sl=S.run&&S.sess[S.run],over=S.sessOn&&sl&&S.el>=sl;
+  const tile=id=>{const a=act(id),g=a.max||a.min,o=a.max&&used(a)>a.max,on=S.run===id,ask=S.ask===id;
+    return `<button class="tile${on?' on':''}${ask?' ask':''}${sg&&sg.id===id?' sug':''}${o||ask?' over':a.max&&info(a).warn?' warn':a.min&&used(a)>=a.min?' ok':''}" style="--c:${a.c}" aria-pressed="${on}" data-do="tap" data-id="${id}" aria-label="${ask?a.name+': limit reached, tap again to start':a.name}" data-f="w${id}"><span class="tp"><span>${a.icon}</span>${on?'<b id="t"></b>':ask?'<small>Limit</small>':sg&&sg.id===id?'<small>Instead</small>':''}</span><b class="nm" style="${ask?'':'font-weight:500'}"${ask?' role="status"':''}>${ask?'Tap again':on&&S.sessOn&&sl?(over?'Time\'s up':dur(sl-S.el)+' left'):brief(a.name,z==='2x1'?13:15)}</b>${g?`<i class="pg"><i style="width:${Math.min(100,used(a)/g*100)}%"></i></i>`:''}</button>`};
+  $('wd').className='wd'+(z==='2x1'?' half':'');
+  const y=top0?0:$('wd').firstElementChild?.scrollTop||0,list=shown();top0=false;
+  $('wd').innerHTML=`<div class="grid">${list.map(tile).join('')}</div>${list.length>SIZES[z]?'<span class="sb" aria-hidden="true"><i></i></span>':''}`;
+  $('wd').firstElementChild.scrollTop=y;bar();
+  const gz=S.gsize||'4x1',G=ACTS.filter(a=>a.min||a.max).map(a=>[a,share(a)]),few=gz==='2x1',L=few?G.sort((p,r)=>p[1].o-r[1].o):G,gy=$('gw').firstElementChild?.scrollTop||0;
+  $('gw').hidden=gz==='off';$('gw').style.display=gz==='off'?'none':'';$('gw').className='gw'+(few?' half':'');
+  $('gw').innerHTML=`<div class="gs"><button class="gl" data-do="report" data-f="gw" aria-label="Weekly goals. ${L.map(([a,s])=>a.name+' '+s.t).join(', ')}. Open Report">`+L.map(([a,s])=>{const g=a.max||a.min,st=`<small class="${s.k}">${s.t}</small>`;return `<span class="${s.c}"><span class="l"><span>${a.icon}</span><span>${dur(used(a))}<i>/${g/60}h</i></span>${st}</span><span class="b"><i style="width:${Math.min(100,used(a)/g*100)}%"></i></span></span>`}).join('')+`</button></div>${L.length>GSIZES[gz]?'<span class="sb" aria-hidden="true"><i></i></span>':''}`;
+  $('gw').firstElementChild.scrollTop=gy;bar();
+  const sb=(o,cur,d,p)=>Object.keys(o).map(k=>`<button data-do="${d}" data-k="${k}" data-f="${p}${k}" aria-pressed="${k===cur}">${k==='off'?'Sembunyikan':k.replace('x',' × ')}</button>`).join('');
+  $('sz').innerHTML=sb(SIZES,z,'size','z');$('gz').innerHTML=sb(GSIZES,gz,'gsize','g');
+  tick();
+  // satu baris per aktivitas: ikon, nama, angka rata kanan
+  const ics=l=>l.map(([i,n])=>`<span role="img" aria-label="${esc(n)}">${i}</span>`).join('');
+  const body=b=>typeof b==='string'?`<p>${esc(b)}</p>`:b.map(x=>x.h?`<em>${esc(x.h)}</em>`:x.icons?`<span class="is">${x.more?'<span class="mut">Also</span>':''}${ics(x.icons)}</span>`:`<span class="nr"><span>${x.i}</span><span>${esc(x.n)}</span><strong class="${x.c}">${esc(x.v)}</strong></span>`).join('');
+  const nh=n=>`<span class="ic">${n.icon}</span><span><small><svg class="lg" viewBox="90 90 332 332" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M142 100h62a42 42 0 0 1 42 42v62a42 42 0 0 1-42 42h-62a42 42 0 0 1-42-42v-62a42 42 0 0 1 42-42ZM142 266h62a42 42 0 0 1 42 42v62a42 42 0 0 1-42 42h-62a42 42 0 0 1-42-42v-62a42 42 0 0 1 42-42ZM308 266h62a42 42 0 0 1 42 42v62a42 42 0 0 1-42 42h-62a42 42 0 0 1-42-42v-62a42 42 0 0 1 42-42ZM339 100a73 73 0 1 0 0 146a73 73 0 1 0 0-146ZM327 134h24v36l24 16l-13 19l-35-23Z"/></svg>Time Tracker · ${esc(n.at)}</small><b class="${n.red?'red':''}">${esc(n.title)}</b>${body(n.body)}</span>`;
+  $('hu').innerHTML=S.head?`<button class="n" data-do="hide" aria-label="Tutup: ${esc(S.head.title)}">${nh(S.head)}</button>`:'';
+  $('shade').innerHTML=S.notes.length?S.notes.map(n=>`<div class="n">${nh(n)}</div>`).join(''):'<p class="empty">Belum ada notifikasi. Mulai Scroll di widget, lalu majukan waktunya.</p>';
+  $('set').innerHTML=`<h3>Settings</h3><h4>Weekly limit</h4><div class="card">
+    <div class="it"><span><b>Limit warnings</b><span class="mut">For activities with a maximum</span></span>${sw('maxOn','Limit warnings')}</div>
+    <div class="it"><span><b>Early pace warning</b><span class="mut">Once a day per activity, if it will run out before Sunday</span></span>${sw('paceOn','Early pace warning')}</div>
+    <div class="it col${S.maxOn?'':' off'}"><b>Warn me before</b><div class="ch">${[5,15,30].map(n=>`<button aria-pressed="${S.lead===n}" data-do="lead" data-n="${n}" data-f="l${n}" ${S.maxOn?'':'disabled'}>${n} min</button>`).join('')}</div></div>
+    <div class="it"><span><b>When limit is reached</b><span class="mut">Once, at the moment it runs out</span></span>${sw('hitOn','When limit is reached')}</div></div>
+   <h4>Morning plan</h4><div class="card"><div class="it"><span><b>Plan for today</b><span class="mut">What to do and what to limit. Nothing is sent when all goals are safe</span></span>${sw('minOn','Plan for today')}</div>
+    <div class="it col${S.minOn?'':' off'}"><b>Days</b><div class="ch d">${DAYS.map((d,i)=>`<button aria-pressed="${S.days.includes(i)}" data-do="day" data-n="${i}" data-f="d${i}" ${S.minOn?'':'disabled'}>${d}</button>`).join('')}</div></div>
+    <div class="it${S.minOn?'':' off'}"><label for="time"><b>Time</b></label><input type="time" id="time" data-f="time" value="${S.time}" ${S.minOn?'':'disabled'}></div></div>
+   <h4>Session limit</h4><div class="card"><div class="it"><span><b>Session alerts</b><span class="mut">When a session runs out</span></span>${sw('sessOn','Session alerts')}</div>
+    <div class="it col${S.sessOn?'':' off'}"><b>📱 Scroll Gajelas</b><span class="mut">Minutes. Set for any activity when you edit it</span><div class="ch">${[0,15,30,45,60].map(n=>`<button aria-pressed="${(S.sess.scroll||0)===n}" data-do="sess" data-n="${n}" data-f="se${n}" ${S.sessOn?'':'disabled'}>${n||'Off'}</button>`).join('')}</div></div></div>
+   <h4>Weekly summary</h4><div class="card"><div class="it"><span><b>Summary notification</b><span class="mut">Every Monday, about last week</span></span>${sw('sumOn','Summary notification')}</div>
+    <div class="it${S.sumOn?'':' off'}"><label for="sumTime"><b>Time</b></label><input type="time" id="sumTime" data-f="sumTime" value="${S.sumTime}" ${S.sumOn?'':'disabled'}></div></div>
+   <h4>Widget activities (${S.sel.length})</h4><div class="card"><div class="it col"><span class="mut">Minimum 4. The first 8 show without scrolling. To move one to the end, turn it off and on</span><div class="ch">${[...S.sel.map(act),...ACTS.filter(a=>!S.sel.includes(a.id))].map(a=>`<button aria-pressed="${S.sel.includes(a.id)}" data-do="pick" data-id="${a.id}" data-f="p${a.id}">${a.icon} ${a.name}</button>`).join('')}</div></div></div>
+   <h4>Phone permissions</h4><div class="card"><div class="it"><span><b>Notifications</b><span class="mut">Allowed</span></span></div><div class="it"><span><b>Exact alarms</b><span class="mut">Allowed</span></span></div>
+    <div class="it"><span><b>Background activity</b><span class="${S.bg?'mut':'red'}">${S.bg?'Allowed':'Restricted: alerts may be late'}</span></span>${S.bg?'':'<button class="fix" data-do="bg">Fix</button>'}</div></div>
+   <h4>Backup</h4><div class="card"><div class="it"><span><b>Automatic backup</b><span class="mut">Every month, JSON and CSV</span></span>${sw('backup','Automatic backup')}</div>
+    <div class="it"><span><b>Folder on this phone</b><span class="mut">Documents/Time Tracker</span></span></div></div>`;
+  document.querySelectorAll('.sw').forEach(e=>e.dataset.f='s'+e.dataset.k);
+  $('sum').disabled=!S.sumOn;$('next').disabled=!S.minOn||!S.days.length;
+  $('say').textContent=`${HARI[Math.floor(S.now/1440)]}, ${clock(S.now)}. ${say}`;
+  if(key)document.querySelector(`[data-f="${key}"]`)?.focus({preventScroll:true});
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}
+}
+function bar(){for(const w of ['wd','gw']){const g=$(w).firstElementChild,i=$(w).querySelector('.sb i');if(i&&g.scrollHeight){i.style.height=g.clientHeight/g.scrollHeight*100+'%';i.style.top=g.scrollTop/g.scrollHeight*100+'%'}}}
+function tick(){const t=$('t');if(t)t.textContent=dur(S.el)+':'+pad(S.sec)}
+const DO={
+  tap:d=>tap(d.id),size:d=>{say='';S.size=d.k},gsize:d=>{say='';S.gsize=d.k},report:()=>{say='Di HP asli, ini membuka halaman Report.'},hide:()=>S.head=null,sess:d=>S.sess={...S.sess,scroll:+d.n},
+  adv:d=>{say=S.run?'':'Tidak ada timer berjalan.';S.head=null;for(let i=0;i<+d.n;i++)minute()},
+  jump:d=>{const ran=S.run;S.run=null;let i=0;do S.head=null;while(i++<20161&&!minute(true)[d.to]);
+    say=(ran?'Timer dihentikan dulu. ':'')+(d.to==='sum'?'Ringkasan muncul.':S.head?'Rencana pagi muncul.':'Semua target aman, jadi tidak ada notifikasi.')},
+  reset:()=>{S={...S,...fresh()};say='Data contoh kembali ke awal.'},
+  sw:d=>S[d.k]=!S[d.k],lead:d=>S.lead=+d.n,bg:()=>S.bg=true,
+  day:d=>{const n=+d.n;S.days=S.days.includes(n)?S.days.filter(x=>x!==n):[...S.days,n]},
+  pick:d=>{say='';if(S.sel.includes(d.id)){if(S.sel.length>4)S.sel=S.sel.filter(x=>x!==d.id);else say='Widget butuh minimal 4 aktivitas.'}else S.sel=[...S.sel,d.id]},
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(!b||b.disabled)return;if(b.dataset.do!=='tap')S.ask=null;DO[b.dataset.do](b.dataset);draw()});
+document.addEventListener('change',e=>{const k=e.target.id;if(k==='time'||k==='sumTime'){if(e.target.value)S[k]=e.target.value;draw()}});
+for(const w of ['wd','gw'])$(w).addEventListener('scroll',bar,true);
+setInterval(()=>{if(!S.run)return;if(++S.sec>59){S.sec=0;minute();draw()}else tick()},1000);
+const start=d=>{let o=d&&d.now!=null?d:null;if(!o)try{o=JSON.parse(localStorage.getItem(KEY))}catch{}
+  if(o&&o.v===S.v&&Array.isArray(o.sel)&&o.sel.every(act)&&(!o.run||act(o.run)))S={...S,...o,...(o.past?{}:fresh()),ask:null};draw()};
+window.claude?.hot?.snapshot(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start();
+}
+</script>
+</body>
+</html>

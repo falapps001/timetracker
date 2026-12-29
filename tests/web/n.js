@@ -1,0 +1,24 @@
+const {chromium}=require('playwright');const assert=require('assert');const D=__dirname+'/';
+const web=async(b,width,colorScheme,n)=>{const p=await b.newPage({viewport:{width,height:800},colorScheme,deviceScaleFactor:2});p.setDefaultTimeout(6000);const errs=[];p.on('pageerror',e=>errs.push(e.message));
+ await p.route(/googleapis|gstatic/,r=>r.abort());await p.addInitScript(()=>{if(!localStorage['waktu-open'])localStorage['waktu-open']='{"all":true}'});await p.goto('http://localhost:8767/');await p.waitForSelector('.tile');
+ // AM: Rabu 20:00. Scroll (8-4)/5-0:45=0:03; Internet habis; Nihonggo (7-1:30)/5-0:45=0:21; Self (5-1:30)/5=0:42; Baca (2-1)/5=0:12; Tidur sudah cukup
+ const l=(await p.innerText('.tleft')).replace(/\s+/g,' ');console.log(l);assert.equal(l.replace(/[^\w: ]/g,'').replace(/ +/g,' ').trim(),'Left today Scroll Gajelas 0:03 Internet 0:00 To do today Self Development 0:42 Nihonggo 0:21 Baca Buku 0:12'.split(' ').join(' '));
+ await p.screenshot({path:D+n+'a.png'});const on=()=>p.locator('.tile.on').count();
+ // AN: hitung mundur, batal, ganti, selesai
+ await p.click('[data-act=kerja]');await p.click('[data-act=scroll-gajelas]');assert.match(await p.innerText('.cdn'),/^(10|9)$/);assert.equal(await p.locator('.tile.on').getAttribute('data-act'),'kerja');await p.waitForTimeout(250);await p.screenshot({path:D+n+'b.png'});
+ await p.click('#f-x');await p.click('[data-act=scroll-gajelas]');await p.keyboard.press('Escape');await p.click('[data-act=scroll-gajelas]');await p.click('[data-swap]');assert.notEqual(await p.locator('.tile.on').getAttribute('data-act'),'scroll-gajelas');
+ const was=await p.locator('.tile.on').getAttribute('data-act');const t0=Date.now();await p.waitForTimeout(3000);await p.click('[data-act=scroll-gajelas]');await p.waitForTimeout(8000);assert.equal(await p.locator('.tile.on').getAttribute('data-act'),was);
+ await p.waitForSelector('.tile.on[data-act=scroll-gajelas]',{timeout:4000});assert(Date.now()-t0>=12500);assert.equal(await p.locator('.sheet').count(),0);
+ await p.click('[data-act=scroll-gajelas]');assert.equal(await p.locator('.sheet').count(),0);assert.equal(await on(),0); // berhenti tidak ditunda
+ // meninggalkan aplikasi: mulai saat itu juga
+ await p.click('[data-act=scroll-gajelas]');await p.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));Object.defineProperty(document,'hidden',{value:false,configurable:true});document.dispatchEvent(new Event('visibilitychange'))});assert.equal(await p.locator('.tile.on').getAttribute('data-act'),'scroll-gajelas');await p.click('[data-act=scroll-gajelas]');
+ // lewat batas: tanya alasan, tanpa hitung mundur kedua
+ await p.click('[data-act=internet]');assert.equal(await p.locator('.cdn').count(),0);await p.click('[data-why=bored]');assert.equal(await p.locator('.tile.on').getAttribute('data-act'),'internet');assert.equal(await p.locator('.sheet').count(),0);await p.click('[data-act=internet]');
+ // AP
+ await p.click('[data-v=report]');await p.click('[data-pnav="-1"]');const rec=async()=>p.$$eval('.bars [data-detail]',r=>r.filter(x=>/🏆/.test(x.textContent)).map(x=>x.dataset.detail));assert.deepEqual(await rec(),['kerja','scroll-gajelas']);assert.match(await p.innerText('.cmp'),/🏆 record week/);await p.locator('.cmp').evaluate(e=>scrollTo(0,e.getBoundingClientRect().top+scrollY-60));await p.waitForTimeout(3700);await p.screenshot({path:D+n+'c.png'});
+ await p.evaluate(()=>scrollTo(0,0));await p.click('[data-do=review]');assert.match(await p.getAttribute('#yc','aria-label'),/Kerja \(record week\) 40:00/);await p.waitForTimeout(200);await p.screenshot({path:D+n+'d.png'});await p.click('#f-x');
+ const row=async k=>{await p.locator(`.bars [data-detail=${k}]`).last().click();const x=(await p.locator('.rec').count())?(await p.locator('.rec').first().innerText()).replace(/\s+/g,' '):'';if(k==='scroll-gajelas'){await p.locator('.rec').first().scrollIntoViewIfNeeded();await p.screenshot({path:D+n+'e.png'})}await p.click('[data-do=back]');return x};
+ const r={};for(const k of ['scroll-gajelas','kerja','nihonggo','makan','tidur'])r[k]=await row(k);console.log(r);assert.match(r['scroll-gajelas'],/Best week · least time 21 Dec – 27 Dec 2026 New record 🏆 14:00/);assert.match(r.kerja,/Best week · most time 21 Dec – 27 Dec 2026 New record 🏆 40:00/);assert.match(r.nihonggo,/Best week .* 🏆 7:21/);assert(!/New/.test(r.nihonggo));assert.equal(r.makan,'');assert.equal(r.tidur,'');
+ await p.click('[data-period=month]');assert.deepEqual(await rec(),[]);
+ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errs,[])};
+(async()=>{const b=await chromium.launch();const rs=await Promise.allSettled([web(b,360,'light','n1'),web(b,1200,'dark','n2')]);await b.close();rs.forEach(r=>console.log(r.status,r.reason||''));process.exit(rs.some(r=>r.reason)?1:0)})();

@@ -1,8 +1,8 @@
 // Service worker: aplikasi tetap terbuka tanpa internet.
 // Ganti angka versi setiap kali file aplikasi diperbarui.
-const V = 'waktu-1.3.2';
-const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'data.js', 'firebase-config.js', 'manifest.webmanifest',
-  'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
+const V = 'waktu-2.0.0';
+const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'data.js', 'help.js', 'native.js', 'logo.svg', 'firebase-config.js', 'manifest.webmanifest',
+  'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 const CDN = ['www.gstatic.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', e => {

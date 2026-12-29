@@ -16,3 +16,6 @@ export const SDK = '12.19.0';
 
 // Hanya untuk pengujian dengan emulator lokal. Biarkan null.
 export const EMULATOR = null;
+
+// Alamat Cloudflare Worker (folder worker/) yang mengabari HP saat ada perubahan. Kosong = dimatikan.
+export const PUSH_URL = '';
