@@ -131,7 +131,7 @@ public class NativePlugin extends Plugin {
             boolean asked = c.getSharedPreferences("ui", 0).getBoolean("asked", false);
             c.getSharedPreferences("ui", 0).edit().putBoolean("asked", true).apply();
             // setelah ditolak, Android tidak menampilkan pertanyaannya lagi: buka halaman pengaturannya
-            if (Build.VERSION.SDK_INT >= 33 && !asked) getActivity().requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 1);
+            if (!asked) getActivity().requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 1);
             else getActivity().startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.getPackageName()));
         }
         call.resolve();
