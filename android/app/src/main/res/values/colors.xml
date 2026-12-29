@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- sama dengan warna di style.css; mode gelap di values-night -->
+<resources>
+    <color name="bg">#F3F4F6</color>
+    <color name="card">#FFFFFF</color>
+    <color name="raise">#E7E9EE</color>
+    <color name="fg">#121418</color>
+    <color name="muted">#5C626D</color>
+    <color name="red">#CF2F34</color>
+    <color name="soon">#A65300</color>
+    <color name="ok">#1B7A53</color>
+    <color name="bar">#80121418</color>
+    <color name="accent">#D9401F</color>
+    <color name="icon_bg">#F3F4F6</color>
+</resources>

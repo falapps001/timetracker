@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="332" android:viewportHeight="332">
+    <group android:translateX="-90" android:translateY="-90">
+        <path android:pathData="M142 100h62a42 42 0 0 1 42 42v62a42 42 0 0 1-42 42h-62a42 42 0 0 1-42-42v-62a42 42 0 0 1 42-42ZM142 266h62a42 42 0 0 1 42 42v62a42 42 0 0 1-42 42h-62a42 42 0 0 1-42-42v-62a42 42 0 0 1 42-42ZM308 266h62a42 42 0 0 1 42 42v62a42 42 0 0 1-42 42h-62a42 42 0 0 1-42-42v-62a42 42 0 0 1 42-42ZM339 100a73 73 0 1 0 0 146a73 73 0 1 0 0-146ZM327 134h24v36l24 16l-13 19l-35-23Z" android:fillColor="#FFFFFF" android:fillType="evenOdd" />
+    </group>
+</vector>

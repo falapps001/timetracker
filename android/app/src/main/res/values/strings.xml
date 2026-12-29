@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Time Tracker</string>
+    <string name="title_activity_main">Time Tracker</string>
+    <string name="package_name">io.github.falapps001.timetracker</string>
+    <string name="custom_url_scheme">io.github.falapps001.timetracker</string>
+    <string name="widget_activities">Activities</string>
+    <string name="widget_activities_about">Start and stop a timer with one tap</string>
+    <string name="widget_goals">Weekly goals</string>
+    <string name="widget_goals_about">Progress this week and what is left today</string>
+    <string name="also">Also</string>
+</resources>
