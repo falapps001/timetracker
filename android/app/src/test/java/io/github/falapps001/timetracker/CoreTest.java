@@ -155,6 +155,9 @@ public class CoreTest {
         s.getJSONObject("nt").put("days", new JSONArray("[0,4]")); // Senin dan Jumat
         assertEquals(0, at(s, "2026-12-30T07:00").due().size());
         assertEquals(t("2027-01-01T06:30"), at(s, "2026-12-30T07:00").next());
+        // minimum belum tercapai tetapi maksimum terancam: jatahnya tetap berupa angka
+        JSONObject m = state(acts(act("a", "{\"min\":4,\"max\":5}", 0)), entry("o", "a", "2026-12-25T06:00", "2026-12-25T10:00"), entry("p", "a", "2026-12-28T06:00", "2026-12-28T09:30"));
+        assertTrue(rows(at(m, "2026-12-28T10:00").plan()).endsWith("Limits, A max 0:00]"));
         assertNull("semua aman: tidak ada notifikasi", at(state(acts(act("a", null, 0))), "2026-12-30T07:00").plan());
     }
 

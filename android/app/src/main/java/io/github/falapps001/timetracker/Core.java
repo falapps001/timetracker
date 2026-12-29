@@ -192,6 +192,7 @@ final class Core {
         Info i;
         String k, text;
         double left; // ms: yang masih harus dikerjakan, atau sisa jatah
+        double cap; // ms: sisa jatah hari ini dari maksimum
         int order;
         boolean todo;
     }
@@ -208,6 +209,7 @@ final class Core {
             h.a = a;
             h.i = i;
             long b = sum(a.id, s, t0), d = sum(a.id, t0, t1);
+            h.cap = Math.max(0, (i.hi - b) / (double) dl - d);
             if (b + d < i.lo) {
                 double n = (i.lo - b) / (double) dl - d;
                 h.todo = n > 0;
@@ -217,7 +219,7 @@ final class Core {
                 h.order = h.todo ? 2 : 4;
             } else if (i.hi > 0) {
                 h.k = i.over ? "over" : i.warn || i.t >= i.hi ? "warn" : "";
-                h.left = Math.max(0, (i.hi - b) / (double) dl - d);
+                h.left = h.cap;
                 h.text = i.over ? dur(i.t - i.hi) + " over" : dur(h.left) + " left";
                 h.order = i.over ? 0 : "warn".equals(h.k) ? 1 : 3;
             } else {
@@ -491,7 +493,7 @@ final class Core {
             int max = lim.size() > 3 ? 2 : lim.size();
             for (Share s : lim.subList(0, max)) {
                 boolean used = s.i.t >= s.i.hi;
-                n.rows.add(row(s.a, used ? "used up" : "max " + s.text.replace(" left", ""), used));
+                n.rows.add(row(s.a, used ? "used up" : "max " + dur(s.cap), used));
             }
             if (lim.size() > max) n.rows.add(icons(acts(lim.subList(max, lim.size())), true));
             sum.add(lim.size() + (lim.size() == 1 ? " limit" : " limits"));

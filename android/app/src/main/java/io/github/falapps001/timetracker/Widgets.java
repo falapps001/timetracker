@@ -8,10 +8,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.View;
 import android.widget.RemoteViews;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /** Dua widget: ubin untuk memulai aktivitas, dan perkembangan target mingguan. */
@@ -31,7 +33,15 @@ final class Widgets {
         public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
             draw(c);
         }
+
+        @Override
+        public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle size) {
+            draw(c);
+        }
     }
+
+    /** di bawah ini isinya satu kolom: yang terpenting didahulukan */
+    private static final int NARROW = 288;
 
     private static void draw(Context c) {
         update(c, Engine.core(Engine.load(c)), true);
@@ -52,8 +62,11 @@ final class Widgets {
         }
         if (g.length > 0) {
             StringBuilder sig = new StringBuilder();
-            RemoteViews v = goals(c, k, sig);
-            if (force || !sig.toString().equals(last[1])) m.updateAppWidget(g, v);
+            RemoteViews wide = goals(c, k, false, sig), narrow = goals(c, k, true, sig);
+            for (int id : g) {
+                int w = m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, NARROW);
+                if (force || !sig.toString().equals(last[1])) m.updateAppWidget(id, w < NARROW ? narrow : wide);
+            }
             last[1] = sig.toString();
         }
     }
@@ -69,8 +82,9 @@ final class Widgets {
         return grid(c, R.layout.widget_activities, items, tiles.stream().map(t -> t.a.id).toArray(String[]::new), tap, "No activities yet. Open Time Tracker");
     }
 
-    static RemoteViews goals(Context c, Core k, StringBuilder sig) {
+    static RemoteViews goals(Context c, Core k, boolean narrow, StringBuilder sig) {
         List<Core.Share> l = k.shares();
+        if (narrow) l.sort(Comparator.comparingInt(s -> s.order));
         List<RemoteViews> items = new ArrayList<>();
         for (Core.Share s : l) {
             items.add(goal(c, k, s));
@@ -113,6 +127,7 @@ final class Widgets {
         if (t.on) v.setChronometer(R.id.time, real - (k.now - t.since), null, true);
         if (count) {
             v.setChronometerCountDown(R.id.left, true);
+            v.setString(R.id.left, "setFormat", "%s left"); // sebelum setBase, supaya langsung terlihat
             v.setChronometer(R.id.left, real + (t.until - k.now), "%s left", true);
         }
         for (int id : new int[] { R.id.name, R.id.badge }) {
