@@ -3,6 +3,6 @@ const {chromium}=require('playwright');const assert=require('assert');(async()=>
 const c=await p.context().newCDPSession(p);await c.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:40,bottom:24}});await p.goto('http://localhost:8769/');await p.waitForSelector('.tile');
 const top=s=>p.locator(s).first().evaluate(e=>e.getBoundingClientRect().top),bot=s=>p.locator(s).last().evaluate(e=>e.getBoundingClientRect().bottom);
 assert(await top('.hd')>=40,'jam');if(w>767){assert(await top('nav .brand')>=40,'logo');assert(await bot('.tpanel')<=h-24,'panel')}else assert(await bot('nav button')<=h-24,'menu');
-await p.evaluate(()=>scrollTo(0,300));await p.waitForTimeout(100);assert(await top('.frz')>=40||w>767,'jam saat digeser');
+await p.evaluate(()=>scrollTo(0,300));await p.waitForTimeout(100);assert(await top('.frz')>=40||w<768,'jam saat digeser');
 for(const v of ['history','report']){await p.click(`[data-v=${v}]`);await p.waitForTimeout(150);for(const y of [0,300]){await p.evaluate(y=>scrollTo(0,y),y);await p.waitForTimeout(80);assert(await top('.stick')>=40,v)}}
 }console.log('sa ok')}finally{await b.close()}})().catch(e=>{console.log(e.stack.slice(0,500));process.exit(1)})
