@@ -2,7 +2,7 @@
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 const W = 'www/', read = f => readFileSync(f, 'utf8');
 rmSync(W, { recursive: true, force: true }); mkdirSync(W + 'firebase', { recursive: true }); mkdirSync(W + 'fonts');
-for (const f of ['app.js', 'data.js', 'help.js', 'native.js', 'firebase-config.js', 'style.css', 'logo.svg']) cpSync(f, W + f);
+for (const f of ['app.js', 'data.js', 'help.js', 'demo.js', 'native.js', 'firebase-config.js', 'style.css', 'logo.svg']) cpSync(f, W + f);
 
 const sdk = read('firebase-config.js').match(/SDK = '([\d.]+)'/)[1];
 if (JSON.parse(read('node_modules/firebase/package.json')).version !== sdk) throw new Error(`firebase di package.json harus ${sdk}, sama dengan firebase-config.js`);

@@ -16,7 +16,32 @@
 import * as Native from './native.js';
 import { CONFIG, SDK, EMULATOR, PUSH_URL } from './firebase-config.js';
 
-export const DEFAULT_ACTS = [
+const list = (rows, pre = '') => rows.map(([id, name, icon, color], order) => ({ id: pre + id, name, icon, color, order, hidden: false, u: 0 }));
+export const DEFAULT_ACTS = list([
+  ['work', 'Work', '💼', '#4F7CE8'],
+  ['study', 'Study', '📚', '#D9534F'],
+  ['planning', 'Planning', '🧭', '#6E8F3A'],
+  ['exercise', 'Exercise', '🏃', '#2E9E6E'],
+  ['sleep', 'Sleep', '😴', '#5B5BD6'],
+  ['meals', 'Meals', '🍽️', '#D9822B'],
+  ['shower', 'Shower', '🚿', '#2B9BC9'],
+  ['ready', 'Get Ready', '👔', '#6C8EBF'],
+  ['commute', 'Commute', '🚌', '#607D8B'],
+  ['prayer', 'Prayer', '🙏', '#1F9D8A'],
+  ['cooking', 'Cooking', '🍳', '#C98A1E'],
+  ['chores', 'Chores', '🧹', '#A0794F'],
+  ['shopping', 'Shopping', '🛒', '#C96B2E'],
+  ['family', 'Family', '👨‍👩‍👧', '#C9579A'],
+  ['friends', 'Friends', '👥', '#B8860B'],
+  ['reading', 'Reading', '📖', '#3F8F4D'],
+  ['hobby', 'Hobby', '🎨', '#7A4FC9'],
+  ['social', 'Social Media', '📱', '#8B6FD6'],
+  ['internet', 'Internet', '🌐', '#2A9DA8'],
+  ['break', 'Break', '☕', '#6B7584'],
+], 'd-');
+// Daftar bawaan sebelum versi 2.1. Aktivitas bawaan yang tidak pernah diedit tidak dikirim ke server,
+// jadi daftar ini tetap dibutuhkan supaya akun lama tampil dengan nama yang benar di perangkat baru (lihat adoptOld).
+export const OLD_ACTS = list([
   ['kerja', 'Kerja', '💼', '#4F7CE8'],
   ['self-development', 'Self Development', '🌱', '#2E9E6E'],
   ['self-management', 'Self Management', '🧭', '#6E8F3A'],
@@ -43,7 +68,7 @@ export const DEFAULT_ACTS = [
   ['skincare', 'Skincare', '🧴', '#E07BA6'],
   ['file-management', 'File Management', '📁', '#56789F'],
   ['love', 'Love', '❤️', '#E5484D'],
-].map(([id, name, icon, color], order) => ({ id, name, icon, color, order, hidden: false, u: 0 }));
+]);
 const DEFAULTS_V = 2;
 const OLD_DEFAULTS = ['belajar', 'olahraga', 'perjalanan', 'rumah', 'hiburan']; // daftar bawaan versi 1.0
 
@@ -53,17 +78,42 @@ function migrateDefaults() {
   const untouched = a => !(a.u > 0);
   S.acts = S.acts.filter(a => !(OLD_DEFAULTS.includes(a.id) && untouched(a) && !used.has(a.id)));
   S.acts.forEach(a => { if (OLD_DEFAULTS.includes(a.id) && untouched(a)) a.hidden = true; });
-  for (const d of DEFAULT_ACTS) {
+  for (const d of OLD_ACTS) {
     const ex = S.acts.find(a => a.id === d.id);
     if (!ex) S.acts.push({ ...d }); else if (untouched(ex)) Object.assign(ex, { ...d });
   }
-  const rank = a => { const i = DEFAULT_ACTS.findIndex(d => d.id === a.id); return i >= 0 ? i : 100 + (a.order ?? 0); };
+  const rank = a => { const i = OLD_ACTS.findIndex(d => d.id === a.id); return i >= 0 ? i : 100 + (a.order ?? 0); };
   S.acts.sort((p, q) => rank(p) - rank(q));
 }
 
+// Akun lama di perangkat baru: pakai daftar lama, dan buang bawaan umum yang belum dipakai.
+// Bawaan umum yang sudah dipakai dikirim ke server, supaya perangkat lain mengenal namanya.
+export function adoptOld(resend) {
+  const has = new Set(S.acts.map(a => a.id)), used = new Set(S.entries.map(x => x.a));
+  const missing = OLD_ACTS.filter(d => !has.has(d.id));
+  if (!missing.length || !OLD_ACTS.some(d => has.has(d.id) || used.has(d.id))) return false;
+  const fresh = new Set(DEFAULT_ACTS.map(d => d.id));
+  S.acts = S.acts.filter(a => !fresh.has(a.id) || a.u > 0 || used.has(a.id));
+  for (const a of S.acts) if (fresh.has(a.id)) { a.order += 100; if (!a.u) { a.u = Date.now(); resend.push({ k: 'a', id: a.id, rec: recA(a) }); } }
+  S.acts.push(...missing.map(d => ({ ...d })));
+  S.acts.sort((p, q) => (p.order ?? 99) - (q.order ?? 99));
+  return true;
+}
+
+// Mode contoh memakai database dan pengaturan sendiri, jadi catatan asli tidak pernah tersentuh.
+export const DEMO = (() => { try { return localStorage.getItem('tt-demo') === '1'; } catch { return false; } })();
+export const DB = DEMO ? 'waktu-demo' : 'waktu';
+function dropDemo() {
+  if (DEMO) idb?.close();
+  try { Object.keys(localStorage).filter(k => k.startsWith('waktu-demo-')).forEach(k => localStorage.removeItem(k)); } catch {}
+  return new Promise(res => { try { const r = indexedDB.deleteDatabase('waktu-demo'); r.onsuccess = r.onerror = r.onblocked = () => res(); } catch { res(); } });
+}
+export async function startDemo() { await dropDemo(); localStorage.setItem('tt-demo', '1'); location.reload(); }
+export async function exitDemo() { localStorage.removeItem('tt-demo'); await dropDemo(); location.reload(); }
+
 export const S = { acts: [], entries: [], tombs: {} };
 export const sync = {
-  enabled: !!CONFIG, user: null, status: 'local', // local | idle | syncing | offline | error
+  enabled: !!CONFIG && !DEMO, user: null, status: 'local', // local | idle | syncing | offline | error
   lastSync: 0, pending: 0, error: '', deviceId: '', ready: false,
   stats: { reads: 0, writes: 0 }, // perkiraan pemakaian kuota sejak aplikasi dibuka
 };
@@ -86,14 +136,14 @@ let memKey = 1;
 function openDB() {
   return new Promise(res => {
     try {
-      const r = indexedDB.open('waktu', 1);
+      const r = indexedDB.open(DB, 1);
       r.onupgradeneeded = () => {
         const d = r.result;
         d.createObjectStore('entries', { keyPath: 'id' });
         d.createObjectStore('kv');
         d.createObjectStore('outbox', { autoIncrement: true });
       };
-      r.onsuccess = () => res(r.result);
+      r.onsuccess = () => { if (DEMO) r.result.onversionchange = () => { r.result.close(); location.reload(); }; res(r.result); }; // mode contoh ditutup di tab lain
       r.onerror = () => res(null);
     } catch { res(null); }
   });
@@ -174,7 +224,7 @@ async function persistLocal(put, del, metaChanged, ops) {
       t.objectStore('kv').put(S.acts.map(a => ({ ...a })), 'acts');
       t.objectStore('kv').put(S.tombs, 'tombs');
     }
-    if (ops) t.objectStore('outbox').add({ ops });
+    if (ops && !DEMO) t.objectStore('outbox').add({ ops });
   });
 }
 
@@ -264,7 +314,8 @@ function startListeners() {
     if (!snap.metadata.fromCache) sync.stats.reads++;
     if (!snap.exists() || snap.metadata.hasPendingWrites) return;
     const resend = [];
-    if (applyActs(snap.data().acts, resend)) { snapshotPrev(); kvSet('acts', S.acts.map(a => ({ ...a }))); onChange(); }
+    const got = applyActs(snap.data().acts, resend);
+    if (adoptOld(resend) || got) { snapshotPrev(); kvSet('acts', S.acts.map(a => ({ ...a }))); onChange(); }
     queueOps(resend);
   }, onSyncError);
   listenDays();
@@ -288,6 +339,7 @@ function listenDays() {
     let saved = Promise.resolve();
     if (changed) {
       const fixed = normalizeRunning();
+      adoptOld(resend);
       snapshotPrev();
       saved = persistLocal(put, del, true, null);
       if (fixed) commit();
@@ -489,6 +541,18 @@ function startFirebase() {
   return starting;
 }
 
+// isi ulang bila contohnya dari hari lain, supaya hari ini tidak kosong; catatan yang dibuat sendiri di mode contoh dipertahankan
+export const isSample = x => x.id.startsWith('sample-');
+async function fillDemo() {
+  const today = dayKey(Date.now());
+  if (S.entries.length && (await kvGet('demoDay') === today || !S.entries.every(isSample))) return;
+  try {
+    const { seed } = await import('./demo.js');
+    S.entries = []; S.acts = DEFAULT_ACTS.map(a => ({ ...a })); seed(S);
+    await commit(); await kvSet('demoDay', today);
+  } catch (e) { console.warn(e); await exitDemo(); }
+}
+
 export async function init() {
   idb = await openDB();
   try { navigator.storage?.persist?.(); } catch {}
@@ -509,6 +573,7 @@ export async function init() {
   if (idb) sync.pending = await P(idb.transaction('outbox').objectStore('outbox').count());
   snapshotPrev();
   sync.ready = true;
+  if (DEMO) return fillDemo();
   if (CONFIG) await startFirebase();
   addEventListener('online', () => {
     if (CONFIG && !fb) return startFirebase();          // gagal dimuat saat offline: coba lagi

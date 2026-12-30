@@ -8,18 +8,19 @@ import { availableParallelism, tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const HERE = fileURLToPath(new URL('.', import.meta.url)), ROOT = join(HERE, '..');
-const FILES = ['app.js', 'data.js', 'help.js', 'native.js', 'style.css', 'logo.svg', 'index.html'];
+const FILES = ['app.js', 'data.js', 'help.js', 'demo.js', 'native.js', 'style.css', 'logo.svg', 'index.html'];
 const once = (s, from, to) => { if (s.split(from).length !== 2) throw new Error('tidak ditemukan tepat sekali: ' + from); return s.replace(from, () => to); };
 
 function site(seed) {
   const d = mkdtempSync(join(tmpdir(), 'tt-'));
   for (const f of FILES) cpSync(join(ROOT, f), join(d, f));
-  for (const [f, to] of [[seed, 'seed.js'], ['clock.js', 'clock.js'], ['controls.js', 'controls.js']]) cpSync(join(HERE, 'fixtures', f), join(d, to));
+  const fresh = !seed;   // tanpa seed: seperti baru dipasang
+  for (const [f, to] of [[seed || 'seed.js', 'seed.js'], ['clock.js', 'clock.js'], ['controls.js', 'controls.js']]) cpSync(join(HERE, 'fixtures', f), join(d, to));
   writeFileSync(join(d, 'sw.js'), '');   // tanpa cache: tiap tes memakai berkas terbaru
   writeFileSync(join(d, 'firebase-config.js'), "export const CONFIG = null, SDK = '', EMULATOR = null, PUSH_URL = '';");
   let s = readFileSync(join(d, 'data.js'), 'utf8');
   s = once(s, "import * as Native from './native.js';", "import * as Native from './native.js';\nimport { seed, extras } from './seed.js';");
-  s = once(s, '  if (CONFIG) await startFirebase();\n', "  if (!S.entries.length) { S.acts = S.acts.filter(a => a.id !== 'gitar'); seed(S); commit(); }\n  if (extras(S)) commit();\n");
+  s = once(s, '  if (CONFIG) await startFirebase();\n', `  if (${!fresh} && !S.entries.length) { S.acts = OLD_ACTS.map(a => ({ ...a })); seed(S); commit(); }\n  if (extras(S)) commit();\n`);
   writeFileSync(join(d, 'data.js'), s);
   s = readFileSync(join(d, 'index.html'), 'utf8');
   s = once(s, '<body>', '<body>\n<div class="pv" style="height:48px"><span id="pvTab"></span><button id="pvMin">+15</button><button id="pvDay">+1</button><button id="pvReset">0</button></div>');
@@ -32,9 +33,9 @@ const serve = (dir, port) => createServer((q, r) => {
   const f = decodeURIComponent(new URL(q.url, 'http://x').pathname).slice(1) || 'index.html';
   try { const b = readFileSync(join(dir, f)); r.writeHead(200, { 'content-type': TYPE[extname(f)] || 'application/octet-stream' }); r.end(b); } catch { r.writeHead(404); r.end(); }
 }).listen(port);
-const servers = [serve(site('seed.old.js'), 8767), serve(site('seed.js'), 8769)];
+const servers = [serve(site('seed.old.js'), 8767), serve(site('seed.js'), 8769), serve(site(null), 8771)];
 
-const ALL = 'm gg fb ex fk ux sc t n mg c r v y i g k h s j w avg ca df wb dk rw na sa'.split(' ');
+const ALL = 'm gg fb ex fk ux sc t n mg c r v y i g k h s j w avg ca df wb dk rw na sa dm'.split(' ');
 const list = process.argv.slice(2).length ? process.argv.slice(2) : ALL, bad = [];
 const run = t => new Promise(res => {
   const c = spawn('node', [t + '.js'], { cwd: join(HERE, 'web'), env: { ...process.env, D: join(HERE, 'web') } }); let out = '';

@@ -3,7 +3,7 @@ import * as Data from './data.js';
 import { HOW, FEAT } from './help.js';
 import * as Native from './native.js';
 const { S, sync } = Data;
-const KEY='waktu', DAY=864e5;
+const KEY=Data.DB, DAY=864e5;
 const COLORS=['#4F7CE8','#3F6FB5','#56789F','#2B9BC9','#2A9DA8','#1F9D8A','#2E9E6E','#3F8F4D','#6E8F3A','#B8860B','#C98A1E','#D9822B','#C96B2E','#A0794F','#D9534F','#E5484D','#9E3B4E','#C9579A','#E07BA6','#8B6FD6','#7A4FC9','#7C6FB0','#5B5BD6','#6C8EBF','#607D8B','#6B7584'];
 const EMO=['💼','🌱','🧭','⛩️','🕌','🍽️','😴','🚿','👔','🛵','📱','🚬','🔞','🍳','🧹','🧺','🛒','👥','👨‍👩‍👧','📖','🌐','🔬','🎹','🧴','📁','❤️',
   '📚','✍️','💻','🧠','🏃','🏋️','⚽','🚗','🚌','☕','🎮','📺','🎵','🎨','📞','🧘','💊','🩺','🙏','🌳','🐱','💰','🛠️','✈️','🎬','🍿','💤','⭐'];
@@ -204,6 +204,7 @@ function vTimer(){
         <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/></svg></button>
         <button class="syncb" data-do="settings" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div></header>
     ${run?sessHtml(run):''}</div>
+    ${!S.entries.length&&!sync.user&&!Data.DEMO?`<div class="hello"><div><b>New here?</b><p>Look around with 2 years of sample data. It stays separate from your own entries.</p></div><button type="button" class="pri" data-do="demo">Try with sample data</button></div>`:''}
     <section class="grid">${tiles}<button class="tile add" data-do="newAct"><b>+</b>Activity</button></section><p class="hint">Hold a tile to edit, move or archive it</p></div>
     <aside class="tpanel"><div class="today-h"><b>Today</b><button class="linkb" data-goto="${t0}">Open in History ›</button></div>
       <div class="today-s" id="todayScroll"><div class="dv" style="--h:${H}px;grid-template-columns:46px minmax(0,1fr)">
@@ -887,7 +888,8 @@ function setNt(k,v){
 function vSettings(){
   const hidden=S.acts.filter(a=>a.hidden);
   let syncCard;
-  if(!sync.enabled)syncCard=`<div class="card"><div class="item static"><span><b>Not set up</b><small>Data is stored on this device only. Fill in firebase-config.js to enable sync (see PANDUAN.md).</small></span></div></div>`;
+  if(Data.DEMO)syncCard=`<div class="card"><div class="item static"><span><b>Sample data is never synced</b><small>Exit sample data to sign in and use your own entries</small></span><button class="btn" data-do="undemo">Exit</button></div></div>`;
+  else if(!sync.enabled)syncCard=`<div class="card"><div class="item static"><span><b>Not set up</b><small>Data is stored on this device only. Fill in firebase-config.js to enable sync (see PANDUAN.md).</small></span></div></div>`;
   else if(!sync.user)syncCard=`<form class="card login" id="loginForm" novalidate>
       <div class="item static"><span><b>Sign in to sync</b><small>Use the same email & password on every device</small></span></div>
       <div class="lf"><input id="lg-email" type="email" autocomplete="username" placeholder="Email" inputmode="email">
@@ -899,9 +901,9 @@ function vSettings(){
       <button class="item" data-do="signout"><span><b class="danger">Sign out</b><small>Removes data from this device; your data on the server stays safe</small></span></button></div>`;
   const lb=U.lastBackup;
   return `<button class="back" data-do="closeSettings">‹ Timer</button><h1 class="pt">Settings</h1>
-    <div class="set">${fold('setSync','Sync',!sync.enabled?'Not set up':sync.user?esc(syncLabel()):'Not signed in',syncCard+devicesHtml())}
+    <div class="set">${fold('setSync','Sync',Data.DEMO?'Off for sample data':!sync.enabled?'Not set up':sync.user?esc(syncLabel()):'Not signed in',syncCard+devicesHtml())}
     ${notifHtml()}
-    ${fold('setData','Data and backup',lb?`Last backup ${ago(lb)}`:'Never backed up',`<div class="card">
+    ${Data.DEMO?'':fold('setData','Data and backup',lb?`Last backup ${ago(lb)}`:'Never backed up',`<div class="card">
       <button class="item" data-do="csv"><span><b>Export CSV</b><small>${plural(S.entries.length,'entry','entries')} · open in Excel or Google Sheets</small></span><i>›</i></button>
       <button class="item" data-do="json"><span><b>Backup (JSON)</b><small>${lb?`Last backup ${ago(lb)}`:'Never backed up'}</small></span><i>›</i></button>
       <label class="item" for="imp"><span><b>Restore from backup</b><small>Choose a backup .json file</small></span><i>›</i></label>
@@ -911,7 +913,7 @@ function vSettings(){
     ${(!lb||Date.now()-lb>30*DAY)&&S.entries.length?`<p class="fn warn-t">Back up once a month and keep the file in Google Drive.</p>`:''}`)}
     ${hidden.length?fold('setArch','Archived activities',plural(hidden.length,'activity','activities'),`<div class="card">${hidden.map(a=>`<div class="item static"><span><b>${a.icon} ${esc(a.name)}</b></span><button class="btn" data-restore="${a.id}">Restore</button></div>`).join('')}</div>`):''}
     ${helpHtml()}</div>
-    <p class="fn ver"><img src="logo.svg" alt="" width="56" height="56">Time Tracker · version 2.0</p>`;
+    <p class="fn ver"><img src="logo.svg" alt="" width="56" height="56">Time Tracker · version 2.1</p>`;
 }
 const fmtDT=t=>{const d=new Date(t);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
 function exportText(kind){
@@ -971,6 +973,7 @@ async function importFile(file){
 
 function render(){
   if(!sync.ready)return;
+  $('#demo').hidden=!Data.DEMO;document.body.classList.toggle('demo',Data.DEMO);
   const ts=$('#todayScroll'),keep=ts?ts.scrollTop:null;
   const vals={};document.querySelectorAll('#app input[id]').forEach(i=>{if(i.type!=='file')vals[i.id]=i.value});
   const focus=document.activeElement?.id;
@@ -1256,7 +1259,7 @@ app.addEventListener('click',e=>{
   if(d.act){if(e.detail===0)tap(d.act);return}           // keyboard Enter/Space
   if(d.do==='newAct')return editAct(null);
   if(d.do==='syncnow'){
-    if(!sync.enabled||!sync.user){U.view='settings';U.open.setSync=true;render();return toast(sync.enabled?'Sign in first to sync':'Sync is not set up')}
+    if(!sync.enabled||!sync.user){U.view='settings';U.open.setSync=true;render();return toast(Data.DEMO?'Sample data is never synced':sync.enabled?'Sign in first to sync':'Sync is not set up')}
     if(sync.status==='syncing'&&U.syncBusy)return;
     U.syncBusy=true;el.classList.add('spin');
     Data.syncNow().then(()=>{devCache=null;toast(`Synced · ${hm(Date.now())}`)}).catch(err=>toast(err.message)).finally(()=>{U.syncBusy=false;render()});
@@ -1270,6 +1273,8 @@ app.addEventListener('click',e=>{
   if(d.do==='json')return download('json');
   if(d.do==='signin'||d.do==='signup'||d.do==='reset'){e.preventDefault();return auth(d.do,el)}
   if(d.do==='signout')return confirmSignOut();
+  if(d.do==='demo'){el.disabled=true;el.textContent='Loading…';return Data.startDemo().catch(()=>{render();toast('Sample data needs browser storage, which is off here')})}
+  if(d.do==='undemo')return exitDemo();
   if(d.do==='perm')return Native.fix(d.p).then(loadPerm);
   if(d.do==='settings'){U.view='settings';U.detail=null;devCache=null;if(Native.on)loadPerm();render();return scrollTo(0,0)}
   if(d.do==='closeSettings'){U.view='timer';render();return scrollTo(0,0)}
@@ -1339,6 +1344,16 @@ async function auth(kind,btn){
     if(kind!=='reset'){U.authErr='';toast('Signed in. Syncing…')}
   }catch(err){setErr(err.message)}finally{btn.disabled=false}
 }
+// catatan yang dibuat sendiri selama mode contoh ikut terhapus, jadi tanyakan dulu
+function exitDemo(){
+  const own=S.entries.filter(x=>!Data.isSample(x)).length;
+  if(!own)return Data.exitDemo();
+  $('#toast').classList.remove('show'); // jangan menutupi tombol lembar
+  sheet(`<h2>Exit sample data?</h2><p class="fn" style="margin:0">All sample data is deleted, including ${plural(own,'entry','entries')} you added here. Your own entries are not affected.</p>
+    <div class="btns"><button type="button" class="ghost" id="f-x">Cancel</button><button type="button" class="pri danger-bg" id="f-ok">Exit and delete</button></div>`,form=>{
+    form.querySelector('#f-x').onclick=closeSheet;form.querySelector('#f-ok').onclick=()=>Data.exitDemo()});
+}
+$('#demoX').onclick=exitDemo;
 function confirmSignOut(){
   const warn=sync.pending?`<p class="err">${sync.pending} changes have not been uploaded yet and will be lost. Sync first if you can.</p>`:'';
   sheet(`<h2>Sign out?</h2><p class="fn" style="margin:0">Data on this device will be removed. Your data on the server stays safe and comes back when you sign in again.</p>${warn}
@@ -1362,12 +1377,12 @@ Data.listen(()=>{ // data baru dari perangkat lain
 });
 Data.init().then(async()=>{
   U.lastBackup=await Data.getLastBackup();
-  if(Native.on){
+  if(Native.on&&!Data.DEMO){ // widget dan notifikasi tetap memakai catatan asli selama mode contoh
     Native.connect(nativeState,async ops=>{await Data.applyNative(ops);render()});
     await Native.sync();perm=await Native.status().catch(()=>null);if(perm)Data.setModel(perm.model);
   }
   render();
-  if(Native.on){openRoute();autoBackup();if(perm&&!perm.notif&&!localStorage.getItem(KEY+'-asked')){store('asked',1);Native.fix('notif').then(loadPerm)}}
+  if(Native.on){openRoute();if(Data.DEMO)return;autoBackup();if(perm&&!perm.notif&&!localStorage.getItem(KEY+'-asked')){store('asked',1);Native.fix('notif').then(loadPerm)}}
   else if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 });
 /* ---------- Android: data untuk widget dan notifikasi (lihat native.js) ---------- */

@@ -153,6 +153,8 @@ Tes: `npm test` (tampilan web), `node tests/worker.mjs`, dan `cd android && ./gr
 ---
 
 ## Pemakaian sehari-hari
+Belum punya catatan? Ketuk **Try with sample data** di layar Timer untuk menjelajah dengan data contoh. Data itu terpisah dari catatan Anda, tidak ikut sinkron, dan dihapus saat **Exit** diketuk.
+
 
 - **Ketuk ubin** = mulai / ganti / berhenti. Timer < 1 menit otomatis dibuang (dianggap salah ketuk).
 - **Tahan ubin** = ubah nama, ikon, warna. **Tahan lalu geser** = pindah posisi.
