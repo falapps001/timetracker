@@ -27,6 +27,10 @@ assert(!(await p.evaluate(()=>indexedDB.databases())).some(d=>d.name==='waktu-de
 // akun lama di perangkat baru: nama lama kembali, bawaan umum hilang kecuali yang sudah dipakai
 const r=await p.evaluate(async()=>{const {S,adoptOld}=await import('./data.js');const kirim=[];const baru=adoptOld(kirim);S.entries.push({id:'x',a:'sholat',s:1,e:2});const ya=adoptOld(kirim),lagi=adoptOld(kirim);return{baru,ya,lagi,ids:S.acts.map(a=>a.id),nama:S.acts.find(a=>a.id==='sholat').name,kirim:kirim.map(o=>o.id)}});
 assert.deepEqual([r.baru,r.ya,r.lagi,r.nama],[false,true,false,'Sholat']);assert.equal(r.ids.length,27);assert.equal(r.ids.at(-1),'d-sleep');assert.deepEqual(r.kirim,['d-sleep']);
+// semua aktivitas lama sudah ada, dan bawaan umum telanjur terkirim ke server: yang belum dipakai dan belum diubah tetap dibuang
+const t=await p.evaluate(async()=>{const {S,adoptOld,DEFAULT_ACTS}=await import('./data.js');S.acts=S.acts.filter(a=>!a.id.startsWith('d-'));
+  S.acts.forEach(a=>{a.u=5});DEFAULT_ACTS.forEach((d,i)=>S.acts.splice(i*2,0,{...d,u:9,order:i,...(d.id==='d-study'?{goals:{'2026-01-05':{min:3,max:0}}}:{})}));const ya=adoptOld([]);return{ya,lagi:adoptOld([]),d:S.acts.filter(a=>a.id.startsWith('d-')).map(a=>a.id),n:S.acts.length}});
+assert.deepEqual(t,{ya:true,lagi:false,d:['d-study','d-sleep'],n:28});
 assert.deepEqual(er,[]);await p.close()}
 // contoh lama tanpa catatan sendiri diisi ulang
 const p=await b.newPage();await p.route(/googleapis|gstatic/,r=>r.abort());await p.goto('http://localhost:8771/');await p.click('[data-do=demo]');await p.waitForSelector('.tile.on');

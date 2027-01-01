@@ -86,17 +86,21 @@ function migrateDefaults() {
   S.acts.sort((p, q) => rank(p) - rank(q));
 }
 
-// Akun lama di perangkat baru: pakai daftar lama, dan buang bawaan umum yang belum dipakai.
+// Akun lama (punya aktivitas dari daftar lama): bawaan umum yang belum dipakai dan belum diubah selalu dibuang,
+// juga bila sudah telanjur terkirim ke server, karena urutannya ikut berubah saat ubin lain digeser.
 // Bawaan umum yang sudah dipakai dikirim ke server, supaya perangkat lain mengenal namanya.
 export function adoptOld(resend) {
   const has = new Set(S.acts.map(a => a.id)), used = new Set(S.entries.map(x => x.a));
-  const missing = OLD_ACTS.filter(d => !has.has(d.id));
-  if (!missing.length || !OLD_ACTS.some(d => has.has(d.id) || used.has(d.id))) return false;
-  const fresh = new Set(DEFAULT_ACTS.map(d => d.id));
-  S.acts = S.acts.filter(a => !fresh.has(a.id) || a.u > 0 || used.has(a.id));
-  for (const a of S.acts) if (fresh.has(a.id)) { a.order += 100; if (!a.u) { a.u = Date.now(); resend.push({ k: 'a', id: a.id, rec: recA(a) }); } }
-  S.acts.push(...missing.map(d => ({ ...d })));
-  S.acts.sort((p, q) => (p.order ?? 99) - (q.order ?? 99));
+  if (!OLD_ACTS.some(d => has.has(d.id) || used.has(d.id))) return false;
+  const fresh = new Map(DEFAULT_ACTS.map(d => [d.id, d]));
+  const untouched = a => { const d = fresh.get(a.id); return d && ['name', 'icon', 'color'].every(k => a[k] === d[k]) && !a.kind && !a.sess && !Object.values(a.goals || {}).some(g => g.min || g.max); };
+  const keep = S.acts.filter(a => used.has(a.id) || !untouched(a));
+  // bawaan yang dipakai bisa sudah dibuang sebelum catatannya sampai dari server, jadi dikembalikan di sini
+  const add = [...OLD_ACTS, ...DEFAULT_ACTS.filter(d => used.has(d.id))].filter(d => !has.has(d.id)).map(d => ({ ...d }));
+  const unsent = [...keep, ...add].filter(a => fresh.has(a.id) && !a.u);
+  if (keep.length === S.acts.length && !add.length && !unsent.length) return false;
+  for (const a of unsent) { a.order += 100; a.u = Date.now(); resend.push({ k: 'a', id: a.id, rec: recA(a) }); }
+  S.acts = [...keep, ...add].sort((p, q) => (p.order ?? 99) - (q.order ?? 99));
   return true;
 }
 
@@ -571,7 +575,10 @@ export async function init() {
     await kvSet('acts', S.acts.map(a => ({ ...a }))); await kvSet('defaultsV', DEFAULTS_V);
   }
   if (idb) sync.pending = await P(idb.transaction('outbox').objectStore('outbox').count());
+  const resend = [];
+  if (!DEMO && adoptOld(resend)) await kvSet('acts', S.acts.map(a => ({ ...a }))); // ubin yang telanjur menumpuk dari versi 2.1
   snapshotPrev();
+  queueOps(resend);
   sync.ready = true;
   if (DEMO) return fillDemo();
   if (CONFIG) await startFirebase();
