@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1058502481588",
+    "project_id": "timetracker-63e72",
+    "storage_bucket": "timetracker-63e72.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1058502481588:android:06122e954ae555c89329e1",
+        "android_client_info": {
+          "package_name": "io.github.falapps001.timetracker"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAGf02uPbD5qdY3EgK8LEkTZJzns7MtTto"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

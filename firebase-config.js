@@ -18,4 +18,4 @@ export const SDK = '12.19.0';
 export const EMULATOR = null;
 
 // Alamat Cloudflare Worker (folder worker/) yang mengabari HP saat ada perubahan. Kosong = dimatikan.
-export const PUSH_URL = '';
+export const PUSH_URL = 'https://time-tracker.falapps001.workers.dev/';
