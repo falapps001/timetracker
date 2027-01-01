@@ -236,21 +236,23 @@ async function persistLocal(put, del, metaChanged, ops) {
 // Server menyimpan versi yang TIBA terakhir, belum tentu yang TERBARU.
 // Bila server ternyata memegang versi lebih lama dari salinan lokal, versi lokal dikirim ulang
 // (resend) supaya semua perangkat akhirnya sama.
-function applyDay(dayId, entries, resend) {
+export function applyDay(dayId, entries, resend) {
   let changed = 0; const put = [], del = [];
   const byId = new Map(S.entries.map(x => [x.id, x]));
   for (const [id, r] of Object.entries(entries || {})) {
     const local = byId.get(id);
     if (r.del) {
       if (!S.tombs[id] || S.tombs[id] < r.u) S.tombs[id] = r.u;
-      // hapus hanya bila salinan lokal memang masih di hari ini dan tidak lebih baru
-      if (local && dayKey(local.s) === dayId && (local.u || 0) <= r.u) {
-        S.entries.splice(S.entries.indexOf(local), 1); byId.delete(id); del.push(id); changed++;
+      // hapus hanya bila salinan lokal memang masih di hari ini; yang lebih baru dikirim ulang, karena server hanya menyimpan penghapusannya
+      if (local && dayKey(local.s) === dayId) {
+        if ((local.u || 0) > r.u) resend.push({ k: 'd', day: dayId, id, rec: recE(local) });
+        else { S.entries.splice(S.entries.indexOf(local), 1); byId.delete(id); del.push(id); changed++; }
       }
       continue;
     }
-    if (S.tombs[id] && S.tombs[id] >= r.u) {           // sudah dihapus di sini setelahnya
-      if (S.tombs[id] > r.u) resend.push({ k: 'd', day: dayId, id, rec: { del: true, u: S.tombs[id] } });
+    // waktu yang sama persis berarti pindah hari: dihapus dari hari lama dan ditulis di hari baru sekaligus
+    if (S.tombs[id] > r.u) {                           // sudah dihapus di sini setelahnya
+      resend.push({ k: 'd', day: dayId, id, rec: { del: true, u: S.tombs[id] } });
       continue;
     }
     if (local && (local.u || 0) >= r.u) {              // salinan lokal lebih baru / sama
@@ -485,7 +487,7 @@ async function onUser(u) {
   if (prevUid && prevUid !== u.uid) {
     // data lokal milik akun lain: bersihkan dulu
     await wipeLocal(); S.entries = []; S.tombs = {}; S.acts = DEFAULT_ACTS.map(a => ({ ...a })); cursor = 0;
-    snapshotPrev(); await kvSet('deviceId', sync.deviceId); onChange();
+    snapshotPrev(); await kvSet('deviceId', sync.deviceId); await kvSet('defaultsV', DEFAULTS_V); onChange(); // tanpa defaultsV, daftar lama ditambahkan lagi saat dibuka ulang
   }
   await kvSet('uid', u.uid);
   sync.user = { uid: u.uid, email: u.email };
@@ -566,6 +568,8 @@ export async function init() {
   const defaultsV = await kvGet('defaultsV');
   S.tombs = tombs || {};
   cursor = cur > 1e15 ? cur : 0; // mikrodetik
+  // versi sebelum 2.1.3 bisa melewatkan catatan yang dipindah ke hari lain: ambil ulang semuanya, sekali saja
+  if (!DEMO && await kvGet('syncV') !== 1) { cursor = 0; await kvSet('cursor', 0); await kvSet('syncV', 1); }
   sync.lastSync = last || 0;
   sync.deviceId = dev || (uid() + rand());
   if (!dev) await kvSet('deviceId', sync.deviceId);

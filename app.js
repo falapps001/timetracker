@@ -961,12 +961,13 @@ async function importFile(file){
     S.acts.sort((p,q)=>(p.order??99)-(q.order??99));
     const ids=new Map(S.entries.map((x,i)=>[x.id,i]));
     ok.forEach(x=>{const v={id:x.id,a:x.a,s:x.s,e:x.e??null,n:String(x.n||''),...(x.l>0?{l:Math.round(x.l)}:{}),...(x.w&&typeof x.w==='string'?{w:x.w.slice(0,40)}:{})};const i=ids.get(x.id);if(i==null)S.entries.push(v);else Object.assign(S.entries[i],v)});
+    Data.adoptOld([]); // backup lama di perangkat baru: bawaan umum yang belum dipakai tidak ikut menumpuk; commit() mengirim perubahannya
     const undo=track(),added=S.acts.filter(a=>!prev.some(p=>p.id===a.id)).map(a=>a.id);
     commit();
     toast(`${plural(ok.length,'entry','entries')} restored`,()=>{undo();
       S.acts=S.acts.filter(a=>!added.includes(a.id));
       // server hanya bisa menambah tanggal target, jadi tanggal dari backup diisi target yang berlaku sebelumnya
-      prev.forEach(p=>{const a=S.acts.find(x=>x.id===p.id);if(a)Object.assign(a,p,{goals:{...Object.fromEntries(Object.keys(a.goals||{}).map(k=>[k,goalAt(p,+new Date(k+'T00:00'))])),...p.goals}})});
+      prev.forEach(p=>{const a=S.acts.find(x=>x.id===p.id);if(!a)S.acts.push({...p});else Object.assign(a,p,{goals:{...Object.fromEntries(Object.keys(a.goals||{}).map(k=>[k,goalAt(p,+new Date(k+'T00:00'))])),...p.goals}})});
       S.acts.sort((p,q)=>(p.order??99)-(q.order??99));commit()});
   }catch{toast('This file is not a valid Time Tracker backup')}
 }

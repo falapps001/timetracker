@@ -31,8 +31,20 @@ assert.deepEqual([r.baru,r.ya,r.lagi,r.nama],[false,true,false,'Sholat']);assert
 const t=await p.evaluate(async()=>{const {S,adoptOld,DEFAULT_ACTS}=await import('./data.js');S.acts=S.acts.filter(a=>!a.id.startsWith('d-'));
   S.acts.forEach(a=>{a.u=5});DEFAULT_ACTS.forEach((d,i)=>S.acts.splice(i*2,0,{...d,u:9,order:i,...(d.id==='d-study'?{goals:{'2026-01-05':{min:3,max:0}}}:{})}));const ya=adoptOld([]);return{ya,lagi:adoptOld([]),d:S.acts.filter(a=>a.id.startsWith('d-')).map(a=>a.id),n:S.acts.length}});
 assert.deepEqual(t,{ya:true,lagi:false,d:['d-study','d-sleep'],n:28});
+// catatan dari server: pindah ke hari yang lebih baru tidak boleh hilang; penghapusan yang lebih lama dari perubahan di sini dibalas dengan isi terbaru
+const y=await p.evaluate(async()=>{const {S,applyDay,dayKey}=await import('./data.js');const d1=+new Date(2026,0,5,23),d2=+new Date(2026,0,6,1),K1=dayKey(d1),K2=dayKey(d2),e=(s,u)=>({a:'kerja',s,e:s+6e5,n:'',l:0,w:'',u,del:false}),ada=()=>S.entries.find(x=>x.id==='pz');
+  S.entries.push({id:'pz',...e(d1,1)});const k=[];applyDay(K1,{pz:{del:true,u:5}},k);applyDay(K2,{pz:e(d2,5)},k);const pindah=ada()?.s===d2;
+  applyDay(K2,{pz:{del:true,u:4}},k);const tetap=!!ada(),kirim=k.map(o=>[o.day===K2,o.rec.u,o.rec.del]);applyDay(K2,{pz:{del:true,u:6}},k);const hapus=!ada();
+  const k2=[];applyDay(K2,{pz:e(d2,5)},k2);return{pindah,tetap,kirim,hapus,mati:!ada(),balas:k2.map(o=>o.rec)}});
+assert.deepEqual(y,{pindah:true,tetap:true,kirim:[[true,5,false]],hapus:true,mati:true,balas:[{del:true,u:6}]});
 assert.deepEqual(er,[]);await p.close()}
 // contoh lama tanpa catatan sendiri diisi ulang
+// backup akun lama dipulihkan di perangkat baru: bawaan umum tidak menumpuk, dan Undo mengembalikannya
+{const p=await b.newPage();await p.route(/googleapis|gstatic/,r=>r.abort());await p.goto('http://localhost:8771/');await p.waitForSelector('.hello');
+const A=()=>p.evaluate(async()=>{const {S}=await import('./data.js');return [S.acts.filter(a=>a.id.startsWith('d-')).length,S.acts.length,S.entries.length]});assert.deepEqual(await A(),[20,20,0]);
+const isi=await p.evaluate(async()=>{const {OLD_ACTS}=await import('./data.js');return JSON.stringify({acts:OLD_ACTS,entries:[{id:'b1',a:'kerja',s:1e12,e:1e12+6e5,n:''}]})});
+await p.click('[data-do=settings]');await p.setInputFiles('#imp',{name:'x.json',mimeType:'application/json',buffer:Buffer.from(isi)});await p.waitForSelector('#toast.show button');assert.deepEqual(await A(),[0,26,1]);
+await p.click('#toast button');assert.deepEqual(await A(),[20,20,0]);await p.waitForTimeout(300);await p.reload();await p.waitForSelector('.hello');assert.deepEqual(await A(),[20,20,0]);await p.close()}
 const p=await b.newPage();await p.route(/googleapis|gstatic/,r=>r.abort());await p.goto('http://localhost:8771/');await p.click('[data-do=demo]');await p.waitForSelector('.tile.on');
 await p.evaluate(()=>new Promise(r=>{const q=indexedDB.open('waktu-demo',1);q.onsuccess=()=>{const t=q.result.transaction(['kv','entries'],'readwrite');t.objectStore('kv').put('2020-01-01','demoDay');t.objectStore('entries').delete('sample-run');t.oncomplete=()=>{q.result.close();r()}}}));
 await p.reload();await p.waitForSelector('.tile.on');await p.click('#demoX');await p.waitForSelector('.hello');console.log('dm ok')}finally{await b.close()}})().catch(e=>{console.log(e.stack.slice(0,900));process.exit(1)})

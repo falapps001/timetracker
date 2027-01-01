@@ -1,12 +1,12 @@
 // Service worker: aplikasi tetap terbuka tanpa internet.
 // Ganti angka versi setiap kali file aplikasi diperbarui.
-const V = 'waktu-2.1.2';
+const V = 'waktu-2.1.3';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'data.js', 'help.js', 'demo.js', 'native.js', 'logo.svg', 'firebase-config.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 const CDN = ['www.gstatic.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   // hapus cache versi lama aplikasi (cache library 'sdk-…' dibiarkan)
@@ -17,10 +17,11 @@ self.addEventListener('fetch', e => {
   if (r.method !== 'GET') return;
   const u = new URL(r.url);
   if (u.origin === location.origin) {
+    // no-cache: GitHub Pages boleh disimpan browser 10 menit, dan berkas lama tidak boleh tercampur dengan yang baru
     // file aplikasi: coba ambil versi terbaru (maks. 3 detik), kalau gagal pakai simpanan
     e.respondWith((async () => {
       const cache = await caches.open(V);
-      const net = fetch(r).then(res => { if (res.ok) cache.put(r, res.clone()); return res; });
+      const net = fetch(r, { cache: 'no-cache' }).then(res => { if (res.ok) cache.put(r, res.clone()); return res; });
       const timer = new Promise(res => setTimeout(res, 3000));
       try {
         const res = await Promise.race([net, timer]);
