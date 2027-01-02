@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');const assert=require('assert');
 (async()=>{const b=await chromium.launch();try{for(const [w,h] of [[360,740],[1200,800]]){
 const p=await b.newPage({viewport:{width:w,height:h}}),er=[];p.setDefaultTimeout(12000);p.on('pageerror',e=>er.push(e.message));await p.route(/googleapis|gstatic/,r=>r.abort());
-await p.addInitScript(()=>{const N=window.N={states:[],acks:[],docs:0,fixed:0};N.ops=JSON.parse(localStorage.getItem('uji-ops')||'[]');
+await p.addInitScript(()=>{if(localStorage.getItem('tt-demo'))localStorage.setItem('waktu-demo-tour',1);const N=window.N={states:[],acks:[],docs:0,fixed:0};N.ops=JSON.parse(localStorage.getItem('uji-ops')||'[]');
  window.Capacitor={isNativePlatform:()=>true,Plugins:{TimeNative:{addListener(){}}},nativePromise:async(_,m,o)=>{
   if(m==='push'){N.acks.push(o.ack);N.ops=N.ops.filter(x=>x.k>o.ack);localStorage.setItem('uji-ops',JSON.stringify(N.ops));if(N.ops.length)return{ops:structuredClone(N.ops)};if(o.state)N.states.push(JSON.parse(o.state));return{}}
   if(m==='saveDoc')N.docs++;if(m==='fix')N.fixed++;return m==='status'?{notif:false,battery:true,model:'Uji'}:{}}}});
@@ -14,7 +14,7 @@ const umum=await p.innerText('.grid');assert(/Work/.test(umum)&&/Sleep/.test(umu
 await masuk();assert(await S('S=>S.entries.length')>5000);await noX();assert(!await p.locator('.hello').count());
 await p.evaluate(()=>{N.ops=[{k:1,id:'w1',u:Date.now(),rec:{a:'d-sleep',s:Date.now()-6e5,e:Date.now(),n:'',l:0,w:''}}];localStorage.setItem('uji-ops',JSON.stringify(N.ops));document.dispatchEvent(new Event('visibilitychange'))});
 await p.reload();await p.waitForSelector('.tile.on');await p.waitForTimeout(500);assert.deepEqual(await p.evaluate(()=>[N.states.length,N.acks.length,N.docs,N.fixed,N.ops.length]),[0,0,0,0,1]);
-for(const v of ['history','report']){await p.click(`[data-v=${v}]`);await p.waitForTimeout(150);await p.evaluate(()=>scrollTo(0,300));await p.waitForTimeout(150);assert(await p.evaluate(()=>{const d=document.querySelector('.demob').getBoundingClientRect(),s=document.querySelector('.stick').getBoundingClientRect();return d.top===0&&s.top>=d.bottom}),v);await noX()}
+for(const v of ['history','report']){await p.click(`[data-v=${v}]`);await p.waitForTimeout(150);await p.evaluate(()=>scrollTo(0,1e6));await p.waitForTimeout(150);assert(await p.evaluate(()=>{const d=document.querySelector('.demob').getBoundingClientRect(),s=document.querySelector('.stick').getBoundingClientRect();return d.top===0&&s.top>=d.bottom}),v);await noX()}
 await p.click('[data-v=timer]');await p.click('[data-do=settings]');const set=await p.innerText('.set');assert(/Off for sample data/.test(set)&&!/Data and backup/.test(set));await p.click('[data-do=closeSettings]');
 // catatan sendiri di mode contoh: ditanya dulu
 await p.click('.tile[data-act=d-hobby]');await p.waitForSelector('.tile.on[data-act=d-hobby]');await p.waitForTimeout(300);await p.click('#demoX');assert.match(await p.innerText('.sheet'),/1 entry you added/);await p.click('#f-x');assert(await p.isVisible('#demo'));

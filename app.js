@@ -1,6 +1,7 @@
 
 import * as Data from './data.js';
 import { HOW, FEAT } from './help.js';
+import { startTour, touring, backTour } from './tour.js';
 import * as Native from './native.js';
 const { S, sync } = Data;
 const KEY=Data.DB, DAY=864e5;
@@ -121,8 +122,12 @@ function pauseFirst(a){
   });
 }
 // why: alasan dari confirmOver, bila batas mingguan sudah habis; at: waktu mulai dari pauseFirst
+let tourDemo=''; // contoh yang harus tampil di langkah tur ini, apa pun hari dan pemakaiannya: pause, over, late, twice, data
 function tap(aid,why,at){
-  const ta=act(aid),g=!why&&!at&&goalAt(ta).max&&!runs().some(x=>x.a===aid)&&goalInfo(ta);
+  const ta=act(aid),show=!why&&!at&&ta.kind==='bad'&&tourDemo;if(show)tourDemo='';
+  if(show==='pause')return pauseFirst(ta);
+  if(show==='over')return confirmOver(ta,goalInfo(ta)||{});
+  const g=!why&&!at&&goalAt(ta).max&&!runs().some(x=>x.a===aid)&&goalInfo(ta);
   if(g&&g.t>=g.hi)return confirmOver(ta,g);
   if(!why&&!at&&ta.kind==='bad'&&!runs().some(x=>x.a===aid))return pauseFirst(ta);
   const t=at||Date.now(), before=runs().map(x=>({...x}));
@@ -148,10 +153,10 @@ function tap(aid,why,at){
 }
 
 /* ---------- batas sesi (menit), untuk timer yang sedang berjalan ---------- */
-function sessHtml(run){
+function sessHtml(run,up){ // up: di sebelah tombol, jadi teksnya dipendekkan
   const el=Math.floor((Date.now()-run.s)/6e4),l=run.l||0,over=l&&el>=l;
   const opts=[15,30,45,60],own=l&&!opts.includes(l);
-  return `<div class="sess${over?' over':''}"><span>${!l?'Session':over?`Session over${el>l?` by ${dur((el-l)*6e4)}`:''}`:`Session <span class="num">${dur((l-el)*6e4)}</span> left`}</span>
+  return `<div class="sess${over?' over':''}"><span>${!l?'Session':up?`<span class="num">${dur(Math.abs(l-el)*6e4)}</span> ${over?'over':'left'}`:over?`Session over${el>l?` by ${dur((el-l)*6e4)}`:''}`:`Session <span class="num">${dur((l-el)*6e4)}</span> left`}</span>
     <span class="so">${opts.map(m=>`<button data-sess="${m}" aria-pressed="${m===l}" aria-label="Session limit ${m} minutes">${m}</button>`).join('')}<button data-do="sessx" aria-pressed="${!!own}" aria-label="${own?`Session limit ${l} minutes, change`:'Other session limit'}">${own?l:'+'}</button>${over?'':'<small>min</small>'}</span></div>`;
 }
 function openSess(){
@@ -165,8 +170,38 @@ function openSess(){
 // beri tahu sekali saat batas sesi habis (juga bila habis selagi aplikasi tidak terlihat)
 function checkSession(){
   const x=runs()[0];if(!x||!x.l||U.sessDone===x.id+x.l||Date.now()-x.s<x.l*6e4)return;
-  U.sessDone=x.id+x.l;render();navigator.vibrate?.([200,100,200]);toast(`${act(x.a).icon} ${act(x.a).name}: ${x.l} min session is over`);
+  U.sessDone=x.id+x.l;render();navigator.vibrate?.([200,100,200]);const m=`${act(x.a).icon} ${act(x.a).name}: ${x.l} min session is over`;
+  if(NT.sessOn&&!document.hasFocus()&&webNotify(m,'The timer is still running'))return; // cukup satu pesan
+  toast(m);if(NT.sessOn&&!Native.on)ting(); // di Android notifikasinya sudah berbunyi
 }
+// bunyi pendek; browser baru mengizinkan suara setelah halaman pernah diklik
+let snd;
+addEventListener('click',()=>{try{snd=new AudioContext();snd.resume().then(()=>snd.suspend())}catch(e){console.warn(e)}},{once:true,capture:true});
+function ting(){
+  snd?.resume().then(()=>{const t=snd.currentTime+.02,g=snd.createGain();g.connect(snd.destination);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.3,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+1.2);
+    [1318.5,2637].forEach((f,i)=>{const o=snd.createOscillator(),v=snd.createGain();o.frequency.value=f;v.gain.value=i?.3:1;o.connect(v).connect(g);o.start(t);o.stop(t+1.2);if(!i)o.onended=()=>snd.suspend()})}).catch(e=>console.warn(e));
+}
+/* ---------- notifikasi browser di laptop: sesi habis selagi tab atau aplikasi lain di depan ---------- */
+const WEBN='Notification' in window&&!/iPhone|iPad|Android/.test(Data.deviceName()); // HP dan iPad menghentikan halaman di belakang
+function webNotify(title,body){
+  if(!WEBN||Notification.permission!=='granted')return;
+  try{const n=new Notification(title,{body,icon:'icons/icon-192.png',tag:'session'});n.onclick=()=>{window.focus();n.close()};return true}catch(e){console.warn(e)}
+}
+// browser memperlambat jam di tab belakang sampai 1 menit, di Worker tidak
+let alarm,armed='';
+function armSession(){
+  const x=runs()[0],at=WEBN&&x&&x.l?x.s+x.l*6e4:0,k=x?x.id+at:'';if(k===armed)return;armed=k;if(!at&&!alarm)return;
+  try{alarm??=Object.assign(new Worker(URL.createObjectURL(new Blob(['let t;onmessage=e=>{clearTimeout(t);if(e.data>=0)t=setTimeout(()=>postMessage(0),e.data)}'],{type:'text/javascript'}))),{onmessage:()=>checkSession()});
+    alarm.postMessage(at>Date.now()?at-Date.now()+50:-1)}catch(e){console.warn(e)} // tanpa Worker tetap diperiksa oleh tick()
+}
+async function askNotif(){
+  if(Notification.permission==='default')await Notification.requestPermission();
+  if(Notification.permission==='granted')webNotify('Notifications are on','You will see this when a session runs out');
+  render();
+}
+const webNotifHtml=()=>{if(!WEBN||!NT.sessOn)return'';const p=Notification.permission;
+  return `<div class="item static"><span><b>${p==='denied'?'Blocked in this browser':'Show on this computer'}</b><small>${p==='denied'?'Click the icon next to the web address, allow notifications, then reload':p==='granted'?'On. Keep this tab open, it can stay in the background':'Also while you use another tab or app. Keep this tab open'}</small></span>${p==='denied'?'':`<button class="btn" data-do="webnotif">${p==='granted'?'Test':'Allow'}</button>`}</div>`};
 // jatah hari ini = sisa target minggu ini per hari yang tersisa (termasuk hari ini), dikurangi yang sudah tercatat hari ini
 function todayLeft(){
   const t0=sod(Date.now()),ws=weekStart(t0),dl=7-(new Date(t0).getDay()+6)%7,max=[],min=[];
@@ -191,6 +226,7 @@ function vTimer(){
   const now=Date.now(),t0=sod(now),t1=addD(t0,1),run=runs()[0];
   U.lastDay=t0;
   let total=0;const late=lateDays(t0);
+  if(tourDemo==='late'&&!Object.keys(late).length)late['d-chores']={n:9,usual:7};
   const tiles=acts().map(a=>{
     total+=S.entries.filter(x=>x.a===a.id&&(x.e??Infinity)>t0).reduce((s,x)=>s+ov(x,t0,t1),0);
     const on=run&&run.a===a.id;
@@ -198,12 +234,12 @@ function vTimer(){
     return `<button class="tile${on?' on':''}" data-act="${a.id}"${g?` title="${g.text} (${g.target} / week)"`:''} style="--c:${on?solid(a.color):a.color}" aria-pressed="${!!on}">
       <span class="emo">${a.icon}</span><span class="nm">${esc(a.name)}</span>${z?`<small class="ago num" title="Last recorded ${z.n} days ago. Usually at most ${plural(z.usual,'day','days')} apart"><span aria-hidden="true">${z.n}d</span><span class="sr">, last recorded ${z.n} days ago</span></small>`:''}${g?`<span class="tg${g.over?' over':g.warn?' soon':g.st==='ok'?' ok':''}"><i style="width:${g.pct}%"></i></span>`:''}</button>`;
   }).join('');
-  const rf=run?Math.max(run.s,t0):0,rg=run&&goalInfo(act(run.a));
-  return `<div class="split"><div class="main-col"><div class="frz"><header class="hd"><div>${run?`<div class="cap"><div class="rn"><b class="num" data-base="0" data-from="${run.s}" data-sec="1">${dur(now-run.s,1)}</b><span>${act(run.a).icon} ${esc(act(run.a).name)}</span></div>${rg?`<span class="num ${rg.cls}">${rg.text}</span>`:''}</div>`:''}${todayLeft()}</div>
+  const rf=run?Math.max(run.s,t0):0,rg=run&&goalInfo(act(run.a)),left=todayLeft(),up=run&&!rg&&!left; // tanpa target: baris Session naik ke bawah jam, supaya tidak kosong di sebelah tombol
+  return `<div class="split"><div class="main-col"><div class="frz"><header class="hd"><div>${run?`<div class="cap"><div class="rn"><b class="num" data-base="0" data-from="${run.s}" data-sec="1">${dur(now-run.s,1)}</b><span>${act(run.a).icon} ${esc(act(run.a).name)}</span></div>${rg?`<span class="num ${rg.cls}">${rg.text}</span>`:''}</div>`:''}${left}${up?sessHtml(run,1):''}</div>
       <div class="hbtns"><button class="syncb${sync.status==='syncing'?' spin':''}${sync.status==='error'||sync.status==='offline'?' warn':''}" data-do="syncnow" aria-label="Sync now" title="${esc(syncLabel())}">
         <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/></svg></button>
         <button class="syncb" data-do="settings" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div></header>
-    ${run?sessHtml(run):''}</div>
+    ${run&&!up?sessHtml(run):''}</div>
     ${!S.entries.length&&!sync.user&&!Data.DEMO?`<div class="hello"><div><b>New here?</b><p>Look around with 2 years of sample data. It stays separate from your own entries.</p></div><button type="button" class="pri" data-do="demo">Try with sample data</button></div>`:''}
     <section class="grid">${tiles}<button class="tile add" data-do="newAct"><b>+</b>Activity</button></section><p class="hint">Hold a tile to edit, move or archive it</p></div>
     <aside class="tpanel"><div class="today-h"><b>Today</b><button class="linkb" data-goto="${t0}">Open in History ›</button></div>
@@ -231,7 +267,7 @@ function laneHtml(d0,wk){
     const a=act(o.x.a),top=px(o.s0),h=Math.max(wk?6:16,px(o.e0)-top-2),w=100/o.n,short=h<36;
     const time=`${hm(o.x.s)}–${o.x.e==null?'now':hm(o.x.e)}`;
     const m=wk?2:4;
-    return `<button class="ev${short?' short':''}${!wk&&px(o.e0)-top<14?' tiny':''}" data-entry="${o.x.id}" title="${esc(a.name)} ${time}"
+    return `<button class="ev${short?' short':''}${!wk&&px(o.e0)-top<14?' tiny':''}" data-entry="${o.x.id}" data-m="${(o.e0-o.s0)/6e4}" title="${esc(a.name)} ${time}"
       aria-label="${esc(a.name)} ${time}" style="--c:${solid(a.color)};top:${top+1}px;height:${h}px;left:calc(${o.col*w}% + ${m}px);width:calc(${w}% - ${m+2}px)">
       <span>${h>=14?a.icon:''}${wk&&h<13&&innerWidth>=768?'':`<em> ${esc(a.name)}</em>`}</span>${wk?'':`<small class="num">${short?hm(o.x.s):`${time} · ${dur(ov(o.x,o.x.s,Infinity))}`}</small>
       ${h>=58&&o.x.n?`<small>${esc(o.x.n)}</small>`:''}`}</button>`}).join('');
@@ -252,7 +288,7 @@ function vHistory(){
   return `<div class="stick">
       <div class="hrow"><div class="seg">${[['day','Daily'],['week','Weekly']].map(([k,l])=>`<button data-hmode="${k}" class="${(U.hmode||'day')===k?'on':''}">${l}</button>`).join('')}</div>
         <button class="ib zoomb" data-do="find" aria-label="Search entries" title="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span class="wl">Search</span></button>
-        <button class="ib zoomb${U.zoom>1?' on':''}" data-do="zoom" aria-label="Zoom (${U.zoom}×)" title="Zoom"><svg viewBox="0 0 24 24"><path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"/></svg><span class="wl">Zoom</span><b class="num">${U.zoom}×</b></button></div>
+        <button class="ib zoomb${U.zoom>1?' on':''}" data-do="zoom" aria-label="Zoom (${zoomL()})" title="Zoom"><svg viewBox="0 0 24 24"><path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"/></svg><span class="wl">Zoom</span><b class="num">${zoomL()}</b></button></div>
       <div class="daynav"><button class="ib" data-day="-1" aria-label="Previous">‹</button>
       <button class="dtitle" data-do="cal" aria-label="Pick a date"><b>${title}</b></button>
       <button class="ib" data-day="1" aria-label="Next" ${s1>today?'disabled':''}>›</button></div>${wkhd}</div>
@@ -301,12 +337,42 @@ function openFind(st={q:''}){ // st: {q, a, b} teks, tanggal awal dan akhir (awa
   });
   if(st.a||st.q)document.activeElement.blur(); // kembali dari kalender: jangan munculkan keyboard
 }
-function scrollDay(){
+function scrollDay(twice){ // twice: langsung ke catatan pertama yang bertumpuk
   const lane=$('.lane');if(!lane)return;
   const now=Date.now(),wk=U.hmode==='week',s0=wk?weekStart(U.day):U.day,s1=addD(s0,wk?7:1);
-  const first=S.entries.filter(x=>ov(x,s0,s1)>0).sort((p,q)=>p.s-q.s)[0];
-  const mins=now>=s0&&now<s1?(now-sod(now))/6e4-150:!wk&&first?(Math.max(first.s,s0)-s0)/6e4:7*60;
-  scrollTo(0,Math.max(0,lane.getBoundingClientRect().top+scrollY+mins*H/60-(wk?150:110)));
+  const es=S.entries.filter(x=>ov(x,s0,s1)>0).sort((p,q)=>p.s-q.s),first=es[0];let end=0;
+  const hit=twice&&es.find(x=>{const y=x.s<end;end=Math.max(end,x.e??now);return y});
+  const mins=hit?(Math.max(hit.s,s0)-s0)/6e4-30:now>=s0&&now<s1?(now-sod(now))/6e4-150:!wk&&first?(Math.max(first.s,s0)-s0)/6e4:7*60;
+  scrollTo(0,Math.max(0,lane.getBoundingClientRect().top+scrollY+mins*H/60-(getComputedStyle($('.stick')).position==='sticky'?wk?150:110:0)-(Data.DEMO?44:0))); // 44: pita Sample data
+}
+/* ---------- zoom History: dua jari, atau Ctrl + scroll (juga cubitan di trackpad) ---------- */
+// selama jari bergerak hanya ukuran yang diubah, supaya mulus; gambar ulang penuh setelah jari diangkat
+let pinch=null,pinchEnd=0,wheelT;
+function pinchStart(dv,y){
+  const top=dv.querySelector('.lane').getBoundingClientRect().top;
+  pinch={dv,h:H,at:(y-top)/H,l:[...dv.querySelectorAll('.hours span,.ev,.gap,.now')].map(e=>[e,parseFloat(e.style.top),parseFloat(e.style.height),+e.dataset.m])};
+}
+// at = jam di antara kedua jari: tetap di bawah jari selama jadwal membesar
+function pinchTo(z,y){
+  const p=pinch;U.zoom=Math.round(Math.min(8,Math.max(1,z))*100)/100;H=H0*U.zoom;const k=H/p.h;
+  p.dv.style.setProperty('--h',H+'px');const min=U.hmode==='week'?6:16;
+  p.l.forEach(([e,t,h,m])=>{e.style.top=t*k+'px';if(h)e.style.height=(m?Math.max(min,m*H/60-2):h*k)+'px'}); // m = menit, sama dengan laneHtml
+  const b=$('[data-do=zoom] b');if(b)b.textContent=zoomL();
+  scrollTo(0,scrollY+p.dv.querySelector('.lane').getBoundingClientRect().top+p.at*H-y);
+}
+function pinchStop(){if(!pinch)return;clearTimeout(wheelT);pinch=null;pinchEnd=Date.now();store('zoom',U.zoom);render()}
+const zoomL=()=>`${Math.round(U.zoom*10)/10}×`;
+{let d0=0,z0=1;const app=$('#app');
+  const two=e=>{const [a,b]=e.touches;return [Math.max(20,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)),(a.clientY+b.clientY)/2]};
+  const at=e=>U.view==='history'&&e.target.closest?.('.dv');
+  app.addEventListener('touchstart',e=>{const dv=e.touches.length===2&&at(e);if(!dv)return;pinchStop();const [d,y]=two(e);d0=d;z0=U.zoom;pinchStart($('.dv'),y);if(e.cancelable)e.preventDefault()},{passive:false});
+  app.addEventListener('touchmove',e=>{if(!pinch||e.touches.length<2)return;if(e.cancelable)e.preventDefault();const [d,y]=two(e);pinchTo(z0*d/d0,y)},{passive:false});
+  for(const t of ['touchend','touchcancel'])app.addEventListener(t,e=>{if(e.touches.length<2)pinchStop()});
+  app.addEventListener('gesturestart',e=>{if(at(e))e.preventDefault()}); // Safari: jangan memperbesar seluruh halaman
+  app.addEventListener('wheel',e=>{const dv=e.ctrlKey&&at(e);if(!dv)return;e.preventDefault();if(!pinch)pinchStart(dv,e.clientY);
+    pinchTo(U.zoom*Math.exp(-Math.max(-30,Math.min(30,e.deltaY*(e.deltaMode?33:1)))/100),e.clientY);clearTimeout(wheelT);wheelT=setTimeout(pinchStop,200)},{passive:false});
+  // jari yang diangkat setelah mencubit bukan ketukan; klik lain saat roda baru berhenti tetap jalan
+  addEventListener('click',e=>{if(d0&&Date.now()-pinchEnd<350&&e.target.closest?.('.dv')){e.stopPropagation();e.preventDefault()}else pinchStop()},true);
 }
 // daftar tahun untuk lompat cepat: dari tahun data pertama (min. 5 tahun ke belakang) sampai tahun ini
 function yearsHtml(sel){
@@ -817,7 +883,7 @@ function vReport(){
     +`<div class="untr"><div class="bh"><span>Untracked</span><span class="num">${dur(untracked)}<small>${yr?`${Math.round(untracked/base*100)}% of the year`:`${pct(untracked)}%`}</small></span></div>${yr?'':`<div class="bar"><i style="width:${untracked/top*100}%"></i></div>`}</div>`
     +`<div class="totr${overlap>=60e3?' bad':''}"><div class="bh"><span>Total</span><span class="num"><b>${dur(total+untracked)}</b><small>of ${dur(elapsed)}${e>now?' so far':''}</small></span></div>
       ${overlap>=60e3?`<p class="ovl">${dur(overlap)} counted twice: some entries run at the same time.${ovDays.length?` Tap a day to fix it:`:''}</p>
-        ${ovDays.length?`<div class="ovd">${ovDays.slice(0,31).map(([t,v])=>`<button data-goto="${t}">${fmtShort(t)} <small class="num">+${dur(v)}</small></button>`).join('')}${ovDays.length>31?`<span>+${ovDays.length-31} more</span>`:''}</div>`:''}`:''}</div>`;
+        ${ovDays.length?`<div class="ovd">${ovDays.slice(0,31).map(([t,v])=>`<button data-goto="${t}" data-ov="1">${fmtShort(t)} <small class="num">+${dur(v)}</small></button>`).join('')}${ovDays.length>31?`<span>+${ovDays.length-31} more</span>`:''}</div>`:''}`:''}</div>`;
   const goals=U.period==='week'?acts().map(a=>[a,goalInfo(a,s)]).filter(([,g])=>g).sort((p,q)=>GST.indexOf(p[1].st)-GST.indexOf(q[1].st)):[];
   const goalHtml=U.period==='month'||U.period==='year'?periodGoals(s,e):goals.length?fold('goals','Weekly goals',[['ok','reached'],['over','over'],['short','short'],['run','in progress']].map(([k,l])=>[goals.filter(([,g])=>g.st===k).length,k,l]).filter(([n])=>n).map(([n,k,l])=>`<span${k==='over'||k==='short'?' class="danger"':''}>${n} ${l}</span>`).join(' · '),`<div class="bars">${goals.map(([a,g])=>`<button class="brow" data-detail="${a.id}" style="--c:${g.st==='over'||g.st==='short'?'#e5484d':g.warn?'#e8890c':g.st==='ok'?'#2e9e6e':'var(--muted)'}"><div class="bh"><span>${a.icon} ${esc(a.name)}<small>${g.target}</small></span><span class="num">${dur(g.t)}</span></div><div class="bar"><i style="width:${g.pct}%"></i></div><small class="gt ${g.cls}">${g.text}</small></button>`).join('')}</div>`):'';
   const cmpHtml=us.n&&total?`<p class="fn cmp">↑ ↓ compared with ${us.text}${e>now?', up to the same time':''}${bars.includes('🏆')?' · 🏆 record week':''}</p>`:'';
@@ -865,13 +931,13 @@ const loadPerm=async()=>{perm=await Native.status();if(U.view==='settings')rende
 const permHtml=()=>!perm?'':`<div class="card">${[['notif','Notifications','Allowed','Not allowed: no alerts will appear'],['battery','Background activity','Allowed','Restricted: alerts and widgets may be late']].map(([k,l,ok,no])=>`<div class="item static"><span><b>${l}</b><small${perm[k]?'':' class="danger"'}>${perm[k]?ok:no}</small></span>${perm[k]?'':`<button class="btn" data-do="perm" data-p="${k}">Fix</button>`}</div>`).join('')}</div>`;
 function notifHtml(){
   const sel=ntSel();
-  return fold('setNotif','Notifications',`${['minOn','maxOn','sessOn','sumOn'].filter(k=>NT[k]).length} of 4 on`,`${Native.on?permHtml():'<p class="fn nn">These settings take effect in the Android app.</p>'}
+  return fold('setNotif','Notifications',`${['minOn','maxOn','sessOn','sumOn'].filter(k=>NT[k]).length} of 4 on`,`${Native.on?permHtml():`<p class="fn nn">${WEBN?'Session alerts also work on this computer. The rest takes effect in the Android app.':'These settings take effect in the Android app.'}</p>`}
     <div class="card">${ntSw('minOn',"Today's plan",'Every morning: what to do and what to limit. Nothing is sent when all goals are safe')}
       ${ntChips('days','Days',NT.minOn,DAYN.map((d,i)=>[i,d,NT.days.includes(i)]))}${ntTime('time',NT.minOn)}</div>
     <div class="card">${ntSw('maxOn','Limit warnings','For activities with a weekly maximum')}
       ${ntChips('lead','Warn me before',NT.maxOn,[5,15,30].map(n=>[n,n+' min',NT.lead===n]))}
       ${ntSw('hitOn','When a limit is reached','Once, when it runs out')}${ntSw('paceOn','Early pace warning','Once a day per activity, if it will run out before Sunday')}</div>
-    <div class="card">${ntSw('sessOn','Session alerts','When a session runs out')}</div>
+    <div class="card">${ntSw('sessOn','Session alerts','When a session runs out')}${webNotifHtml()}</div>
     <div class="card">${ntSw('sumOn','Weekly summary','Every Monday, about last week')}${ntTime('sumTime',NT.sumOn)}</div>`)
     +fold('setWidget','Widget',plural(sel.length,'activity','activities'),`<div class="card">${ntChips('sel',`Activities (${sel.length}, minimum 4). The first 8 show without scrolling`,true,acts().map(a=>[a.id,`${a.icon} ${esc(a.name)}`,sel.includes(a.id)]))}</div>`);
 }
@@ -903,7 +969,7 @@ function vSettings(){
   return `<button class="back" data-do="closeSettings">‹ Timer</button><h1 class="pt">Settings</h1>
     <div class="set">${fold('setSync','Sync',Data.DEMO?'Off for sample data':!sync.enabled?'Not set up':sync.user?esc(syncLabel()):'Not signed in',syncCard+devicesHtml())}
     ${notifHtml()}
-    ${Data.DEMO?'':fold('setData','Data and backup',lb?`Last backup ${ago(lb)}`:'Never backed up',`<div class="card">
+    ${Data.DEMO&&tourDemo!=='data'?'':fold('setData','Data and backup',lb?`Last backup ${ago(lb)}`:'Never backed up',`<div class="card">
       <button class="item" data-do="csv"><span><b>Export CSV</b><small>${plural(S.entries.length,'entry','entries')} · open in Excel or Google Sheets</small></span><i>›</i></button>
       <button class="item" data-do="json"><span><b>Backup (JSON)</b><small>${lb?`Last backup ${ago(lb)}`:'Never backed up'}</small></span><i>›</i></button>
       <label class="item" for="imp"><span><b>Restore from backup</b><small>Choose a backup .json file</small></span><i>›</i></label>
@@ -913,7 +979,7 @@ function vSettings(){
     ${(!lb||Date.now()-lb>30*DAY)&&S.entries.length?`<p class="fn warn-t">Back up once a month and keep the file in Google Drive.</p>`:''}`)}
     ${hidden.length?fold('setArch','Archived activities',plural(hidden.length,'activity','activities'),`<div class="card">${hidden.map(a=>`<div class="item static"><span><b>${a.icon} ${esc(a.name)}</b></span><button class="btn" data-restore="${a.id}">Restore</button></div>`).join('')}</div>`):''}
     ${helpHtml()}</div>
-    <p class="fn ver"><img src="logo.svg" alt="" width="56" height="56">Time Tracker · version 2.1</p>`;
+    <p class="fn ver"><img src="logo.svg" alt="" width="56" height="56">Time Tracker · version 2.2.0</p>`;
 }
 const fmtDT=t=>{const d=new Date(t);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
 function exportText(kind){
@@ -973,7 +1039,7 @@ async function importFile(file){
 }
 
 function render(){
-  if(!sync.ready)return;
+  if(!sync.ready||pinch)return; // selama mencubit jadwal tidak diganti; pinchStop() menggambar ulang
   $('#demo').hidden=!Data.DEMO;document.body.classList.toggle('demo',Data.DEMO);
   const ts=$('#todayScroll'),keep=ts?ts.scrollTop:null;
   const vals={};document.querySelectorAll('#app input[id]').forEach(i=>{if(i.type!=='file')vals[i.id]=i.value});
@@ -985,7 +1051,7 @@ function render(){
   for(const [k,v] of Object.entries(vals)){const i=document.getElementById(k);if(i)i.value=v}
   if(focus&&document.getElementById(focus)?.matches('input'))document.getElementById(focus).focus();
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===U.view));
-  updateTitle();backSync();Native.push();
+  updateTitle();armSession();backSync();Native.push();
   if(U.view==='timer')fitTiles();
   if(U.view==='history')fitWeek();
 }
@@ -997,7 +1063,7 @@ function fitTiles(){
   if(innerWidth>=768){g.style.removeProperty('--tile-h');g.style.removeProperty('--emo');tiles.forEach(t=>{const n=t.querySelector('.nm');if(n)n.style.fontSize=''});return}
   const cols=4,rows=Math.ceil(tiles.length/cols),gap=8;
   const top=g.getBoundingClientRect().top+scrollY,nav=document.getElementById('nav').offsetHeight;
-  const avail=innerHeight-top-nav-12;
+  const avail=innerHeight-top-nav-12-(touring()?$('.tcard').offsetHeight:0);
   const h=Math.max(64,Math.min(120,Math.floor((avail-gap*(rows-1))/rows)));
   g.style.setProperty('--tile-h',h+'px');
   g.style.setProperty('--emo',Math.round(Math.max(18,Math.min(28,h*.3)))+'px');
@@ -1070,7 +1136,7 @@ function sheet(html,bind){
   // Tinggi keyboard diambil dari browser; di dalam bingkai artifact tidak tersedia, jadi dipakai perkiraan 45% layar
   const H=innerHeight,typing=i=>!!i?.matches?.('input:not([type=time]):not([type=color]):not([type=date]):not([type=file]),textarea');
   form.addEventListener('focusin',e=>{if(!typing(e.target)||!matchMedia('(pointer:coarse)').matches)return;
-    const lift=()=>{const v=visualViewport,k=innerHeight-v.height*v.scale;wrap.style.setProperty('--kb',(H-innerHeight>100?0:k>100?k:H*.45)+'px')};
+    const lift=()=>{const v=visualViewport,k=innerHeight-v.height*v.scale;document.documentElement.style.setProperty('--kb',(H-innerHeight>100?0:k>100?k:H*.45)+'px')};
     lift();wrap.classList.add('kb');e.target.scrollIntoView({block:'center'});
     if(!wrap.kbR){wrap.kbR=1;const r=()=>{if(!wrap.isConnected)return visualViewport.removeEventListener('resize',r);lift()};visualViewport.addEventListener('resize',r)}});
   form.addEventListener('focusout',()=>setTimeout(()=>{if(!typing(document.activeElement))wrap.classList.remove('kb')},250));
@@ -1082,7 +1148,7 @@ const closeSheet=()=>{$('#sheetRoot').innerHTML='';backSync()};
 /* ---------- tombol Back: tutup lembar, lalu detail, lalu Settings/tab lain, baru keluar dari aplikasi ---------- */
 try{history.scrollRestoration='manual'}catch{} // tanpa ini browser menggeser ubin di bawah jari setelah lembar ditutup
 let backOn=false,backWait=0,backT;
-const deep=()=>!!$('#sheetRoot').firstChild||U.view!=='timer';
+const deep=()=>touring()||!!$('#sheetRoot').firstChild||U.view!=='timer';
 // satu entri riwayat dipasang selama ada yang bisa ditutup, dan dilepas begitu kembali ke Timer
 function backSync(){clearTimeout(backT);backT=setTimeout(()=>{
   if(backWait||deep()===backOn)return;
@@ -1091,7 +1157,8 @@ function backSync(){clearTimeout(backT);backT=setTimeout(()=>{
 addEventListener('popstate',()=>{
   if(backWait){clearTimeout(backWait);backWait=0;return backSync()}
   backOn=false;
-  if($('#sheetRoot').firstChild)closeSheet();
+  if(touring())backTour();
+  else if($('#sheetRoot').firstChild)closeSheet();
   else if(U.view==='report'&&U.detail){U.detail=null;render();scrollTo(0,0)}
   else if(U.view!=='timer'){U.view='timer';U.detail=null;render();scrollTo(0,0)}
   backSync()});
@@ -1268,6 +1335,7 @@ app.addEventListener('click',e=>{
   }
   if(d.sess){const x=runs()[0];if(x){x.l=x.l===+d.sess?0:+d.sess;commit()}return}   // ketuk lagi = hapus batas
   if(d.do==='sessx')return openSess();
+  if(d.do==='webnotif')return askNotif();
   if(d.do==='review')return openReview();
   if(d.do==='compare')return openCompare();
   if(d.do==='csv')return download('csv');
@@ -1284,7 +1352,7 @@ app.addEventListener('click',e=>{
   if(d.do==='zoom'){
     // jam yang sedang terlihat di tengah layar tetap di tengah setelah zoom
     const lane=$('.lane'),top=lane?lane.getBoundingClientRect().top+scrollY:0,mid=(scrollY+innerHeight/2-top)/H;
-    U.zoom={1:2,2:4,4:8,8:1}[U.zoom]||1;store('zoom',U.zoom)
+    U.zoom=[2,4,8].find(z=>z>U.zoom+.05)||1;store('zoom',U.zoom)
     render();
     const l2=$('.lane');if(l2)scrollTo(0,Math.max(0,l2.getBoundingClientRect().top+scrollY+mid*H-innerHeight/2));
     return;
@@ -1298,7 +1366,7 @@ app.addEventListener('click',e=>{
   }
   if(d.do==='back'){U.detail=null;render();return scrollTo(0,0)}
   if(d.detail){U.detail=d.detail;render();return scrollTo(0,0)}
-  if(d.goto){U.view='history';U.hmode='day';U.day=+d.goto;render();return scrollDay()}
+  if(d.goto){U.view='history';U.hmode='day';U.day=+d.goto;render();return scrollDay(d.ov)}
   if(d.lane!==undefined||d.gap){
     if(!acts().length)return toast('Add an activity first on the Timer page');
     if(d.gap){const [s,e]=d.gap.split('-').map(Number);return editEntry(null,{s,e},true)}
@@ -1355,6 +1423,37 @@ function exitDemo(){
     form.querySelector('#f-x').onclick=closeSheet;form.querySelector('#f-ok').onclick=()=>Data.exitDemo()});
 }
 $('#demoX').onclick=exitDemo;
+// apa pun yang dicoba di langkah sebelumnya, aktivitas yang disorot tur harus ada dan Study harus sedang berjalan
+function tourReady(){
+  const now=Date.now(),need=['d-study','d-social','d-internet','d-sleep','d-chores','d-planning'].map(act).filter(a=>a.hidden),run=runs();let ch=need.length;
+  need.forEach(a=>a.hidden=false);
+  if(tourDemo==='pause'||tourDemo==='over')for(const a of [act('d-social'),act('d-internet')])if(a.kind!=='bad'){a.kind='bad';ch=1}
+  if(run.length!==1||run[0].a!=='d-study'){ch=1;
+    S.entries=S.entries.filter(x=>x.e!=null||now-x.s>=MIN_KEEP);run.forEach(x=>x.e=now);
+    S.entries.push({id:'sample-'+uid(),a:'d-study',s:now,e:null,n:'',l:45,w:''})}
+  // satu catatan yang bertumpuk di hari Rabu minggu lalu, hanya selama langkah "Counted twice"
+  const n=S.entries.length;S.entries=S.entries.filter(x=>x.id!=='sample-twice');ch+=n-S.entries.length;
+  if(tourDemo==='twice'){const s=addD(weekStart(now),-5)+9*36e5;ch=1;S.entries.push({id:'sample-twice',a:'d-break',s,e:s+27e5,n:'',l:0,w:''})}
+  if(ch)commit();
+}
+// tur fitur: pindah layar sendiri, lalu mengembalikan layar dan pilihan semula. Report memakai minggu lalu supaya datanya lengkap
+function tour(){
+  if(touring())return;
+  const keep={open:{...U.open},period:U.period,anchor:U.anchor,day:U.day,hmode:U.hmode,zoom:U.zoom};let editing;
+  closeSheet();$('#toast').classList.remove('show');store('tour',1);
+  startTour({own:exitDemo,
+    show({v='timer',p='week',h='day',id=null,open,edit,demo=''},tried){
+      tourDemo=demo;tourReady();$('#toast').classList.remove('show'); // Undo dari langkah sebelumnya sudah tidak berlaku
+      if(editing!==edit||tried){closeSheet();editing=edit;if(edit)editAct(edit)}
+      if(edit)return;
+      Object.assign(U,{view:v,period:p,hmode:h,zoom:1,detail:id,open:open?{[open]:true}:{},anchor:p==='month'?+new Date(new Date().getFullYear(),new Date().getMonth(),0):addD(sod(Date.now()),-7),day:addD(sod(Date.now()),-1)});
+      render();scrollTo(0,0);
+      // hari terdekat yang punya waktu kosong, supaya langkah itu ada contohnya
+      if(v==='history'&&h==='day')for(let i=2;i<30&&!$('.gap');i++){U.day=addD(sod(Date.now()),-i);render()}
+    },
+    done(){tourDemo='';tourReady();closeSheet();Object.assign(U,keep,{view:'timer',detail:null});store('open',JSON.stringify(U.open));render();scrollTo(0,0)}});
+}
+$('#demoT').onclick=tour;
 function confirmSignOut(){
   const warn=sync.pending?`<p class="err">${sync.pending} changes have not been uploaded yet and will be lost. Sync first if you can.</p>`:'';
   sheet(`<h2>Sign out?</h2><p class="fn" style="margin:0">Data on this device will be removed. Your data on the server stays safe and comes back when you sign in again.</p>${warn}
@@ -1383,6 +1482,7 @@ Data.init().then(async()=>{
     await Native.sync();perm=await Native.status().catch(()=>null);if(perm)Data.setModel(perm.model);
   }
   render();
+  if(Data.DEMO&&!localStorage.getItem(KEY+'-tour'))tour(); // sekali, saat data contoh pertama kali dibuka
   if(Native.on){openRoute();if(Data.DEMO)return;autoBackup();if(perm&&!perm.notif&&!localStorage.getItem(KEY+'-asked')){store('asked',1);Native.fix('notif').then(loadPerm)}}
   else if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 });

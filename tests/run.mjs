@@ -8,7 +8,7 @@ import { availableParallelism, tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const HERE = fileURLToPath(new URL('.', import.meta.url)), ROOT = join(HERE, '..');
-const FILES = ['app.js', 'data.js', 'help.js', 'demo.js', 'native.js', 'style.css', 'logo.svg', 'index.html'];
+const FILES = ['app.js', 'data.js', 'help.js', 'demo.js', 'native.js', 'tour.js', 'style.css', 'logo.svg', 'index.html'];
 const once = (s, from, to) => { if (s.split(from).length !== 2) throw new Error('tidak ditemukan tepat sekali: ' + from); return s.replace(from, () => to); };
 
 function site(seed) {
@@ -35,7 +35,7 @@ const serve = (dir, port) => createServer((q, r) => {
 }).listen(port);
 const servers = [serve(site('seed.old.js'), 8767), serve(site('seed.js'), 8769), serve(site(null), 8771)];
 
-const ALL = 'm gg fb ex fk ux sc t n mg c r v y i g k h s j w avg ca df wb dk rw na sa dm'.split(' ');
+const ALL = 'm gg fb ex fk ux sc t n mg c r v y i g k h s j w avg ca df wb dk rw na sa dm pz nt tu'.split(' ');
 const list = process.argv.slice(2).length ? process.argv.slice(2) : ALL, bad = [];
 const run = t => new Promise(res => {
   const c = spawn('node', [t + '.js'], { cwd: join(HERE, 'web'), env: { ...process.env, D: join(HERE, 'web') } }); let out = '';

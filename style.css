@@ -11,7 +11,7 @@
   --bg:#0a0b0d; --surface:#15171b; --raise:#22252c; --fg:#eef0f3; --muted:#9aa0ab; --red:#ff7479; --line:#2a2e36; --scrim:rgba(0,0,0,.6); --tint:16%; color-scheme:dark}
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{height:100%}
+html{height:100%}body{min-height:100%} /* bukan height: pita Sample data menempel sepanjang isi body */
 body{background:var(--bg);color:var(--fg);font:15px/1.4 var(--font);margin:0;padding-top:env(safe-area-inset-top,0px)}
 .num{font-family:var(--num);font-variant-numeric:tabular-nums}
 button{font:inherit;color:inherit}
@@ -59,6 +59,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .dtitle b{font-size:17px;font-weight:600;text-transform:capitalize;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .dtitle b::after{content:" ▾";font-size:12px;color:var(--muted)}
 .dtitle small{color:var(--muted);font-size:12px}
+.stick~.dv{touch-action:pan-x pan-y}
 .dv{display:grid;grid-template-columns:46px minmax(0,1fr);margin-top:10px}
 .hours{position:relative}
 .hours span{position:absolute;right:8px;transform:translateY(-50%);font-size:11px;color:var(--muted)}
@@ -322,9 +323,9 @@ nav button:focus-visible{outline:2px solid var(--fg);border-radius:8px}
 /* khusus pratinjau: unduh & impor file tidak didukung di halaman ini */
 
 /* perkiraan pace */
-:root{--soon:#a65300}
+:root{--soon:#a65300;--good:#1F7A4D}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--soon:#ffb066}}
-:root[data-theme="dark"]{--soon:#ffb066}
+:root[data-theme="dark"]{--soon:#ffb066;--good:#5CCB93}
 .soon{color:var(--soon)}
 .tg.soon i,.tile.on .tg.soon i{background:#e8890c}
 .tile.on .tg.soon{background:#fff}
@@ -366,6 +367,9 @@ details.wsum{padding:0}
 /* batas sesi: satu baris tipis; area ketuk lebih besar dari tombol yang terlihat */
 .hd:has(+.sess){margin-bottom:4px}
 .sess{display:flex;align-items:center;gap:8px;margin:0 2px 8px;font-size:13px;color:var(--muted)}
+.hd .sess{margin:0;flex-wrap:wrap}.hd .sess>span:first-child{white-space:nowrap}.hd:has(.sess)>div:first-child{flex:1;min-width:0}
+@media (max-width:430px){.hd .sess{gap:0 6px}.hd .so button{min-width:30px;padding:0 4px}}
+@media (max-width:385px){.hd .so small{display:none}}
 .sess.over>span:first-child{color:var(--red);font-weight:600}
 .so{display:flex;align-items:center;flex:none}.so small{margin-left:4px;font-size:12px}
 .so button{position:relative;border:0;background:transparent;border-radius:7px;min-width:34px;height:24px;padding:0 6px;cursor:pointer;font:500 13px/1 var(--num);color:inherit}
@@ -623,3 +627,31 @@ button.rec{width:100%;border:0;color:inherit;text-align:left;cursor:pointer;font
 .hello{display:flex;flex-wrap:wrap;align-items:center;gap:12px;background:var(--surface);border-radius:16px;padding:14px 16px;margin-bottom:12px}
 .hello div{flex:1 1 220px}.hello p{margin:2px 0 0;color:var(--muted);font-size:14px}
 .hello .pri{border:0;border-radius:12px;min-height:44px;padding:0 16px;font:inherit;font-weight:500;cursor:pointer;flex:none}
+
+/* tur fitur: kartu menempel di dasar layar, seluruh aplikasi naik setinggi kartu supaya tidak ada yang tertutup */
+.tour{position:fixed;inset:0;z-index:40;pointer-events:none}
+.tspot{position:fixed;border-radius:14px;outline:3px solid #2F6FED}
+.tspot.none{display:none}
+.tcard{position:fixed;left:0;right:0;bottom:0;box-sizing:border-box;pointer-events:auto;background:var(--surface);color:var(--fg);box-shadow:0 -1px 0 var(--line),0 -8px 24px -12px rgba(0,0,0,.35);
+  padding:12px max(16px,env(safe-area-inset-right,0px),calc(50vw - 310px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px),calc(50vw - 310px))}
+.tprog{position:absolute;inset:0 0 auto;height:3px;background:var(--raise)}.tprog i{display:block;height:100%;background:var(--fg)}
+.ttext{max-height:34vh;overflow:auto}
+.tcard small{color:var(--muted);font-size:12px}.tcard h2{margin:1px 0 2px;font-size:16px}.tcard p{margin:0;font-size:14px;line-height:1.4}
+.tcard #tH{margin-top:4px;font-size:13px;font-weight:600}.tcard #tH.ok{color:var(--good)}
+.tbtns{display:flex;gap:8px;margin-top:6px}
+.tbtns button{min-height:44px;padding:0 16px;border:0;border-radius:12px;font:inherit;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap}
+.tbtns button:disabled{visibility:hidden}.tbtns button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.tskip{margin-right:auto;padding:0 4px!important;background:none;color:var(--fg);text-decoration:underline;text-underline-offset:3px}
+.touring nav,.touring .sheet{bottom:var(--tour)}.touring nav{padding-bottom:6px}
+.touring .app{padding-bottom:calc(92px + var(--tour))}
+.touring .toast{bottom:calc(84px + var(--tour))}.touring .toast.low{bottom:calc(8px + var(--tour))}
+.touring .rvd .pick{max-height:calc(100vh - var(--tour) - 120px)}
+@media (min-width:768px){.touring .toast,.touring .toast.low{bottom:calc(28px + var(--tour))}}
+@media (min-width:1080px){.touring .tpanel{height:calc(100vh - 56px - var(--dm,0px) - var(--tour) - env(safe-area-inset-top,0px))}}
+/* keyboard HP terbuka: penjelasan naik ke atas keyboard, judulnya disembunyikan supaya kolom isian tetap terlihat; Next selalu ada */
+.touring:has(.sheet.kb) .tcard{padding-bottom:calc(8px + var(--kb,0px))}.touring:has(.sheet.kb) :is(#tC,#tT,#tH){display:none}
+.touring .sheet.kb form{padding-bottom:18px;scroll-padding-bottom:0}
+/* HP mendatar: tombol di samping teks, kepala halaman ikut tergulir, menu bawah disembunyikan (kartu punya Next) */
+@media (max-height:480px){.tcard{display:flex;gap:16px;align-items:end;padding-top:8px;padding-inline:max(16px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))}.ttext{flex:1;max-height:40vh}.tbtns{margin:0}
+  .touring .stick,.touring .frz,.touring .demob{position:static}}
+@media (max-height:480px) and (max-width:767px){.touring nav{display:none}}

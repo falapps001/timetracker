@@ -1,7 +1,7 @@
 // ekspor, backup, restore lewat unduhan dan tahun di Best week
 const {chromium}=require('playwright');const assert=require('assert');const fs=require('fs');const D=__dirname+'/';
 (async()=>{const b=await chromium.launch();try{const p=await b.newPage({viewport:{width:360,height:800},deviceScaleFactor:2});p.setDefaultTimeout(9000);const er=[];p.on('pageerror',e=>er.push(e.message));await p.route(/googleapis|gstatic/,r=>r.abort());
-await p.addInitScript(()=>{window.files=[];const o=URL.createObjectURL;URL.createObjectURL=f=>{f.text().then(t=>files.push([f.name,t]));return o(f)}});
+await p.addInitScript(()=>{window.files=[];const o=URL.createObjectURL;URL.createObjectURL=f=>{if(f.name)f.text().then(t=>files.push([f.name,t]));return o(f)}});
 await p.goto('http://localhost:8769/');await p.waitForSelector('.tile');
 await p.click('[data-v=report]');await p.click('summary:has-text("All activities")');await p.locator('.bars [data-detail=kerja]').last().click();const y=await p.innerText('.rec');console.log(y.replace(/\s+/g,' '));assert.match(y,/\d+ \w+ – \d+ \w+ 20\d\d/);await p.screenshot({path:D+'ex1.png'});await p.click('[data-v=timer]');
 await p.click('[data-do=settings]');await p.evaluate(()=>document.querySelectorAll('.set>details').forEach(d=>d.open=true));await p.waitForTimeout(60);for(const s of ['[data-do=csv]','[data-do=json]','label[for=imp]','.warn-t'])assert(await p.locator(s).isVisible(),s);

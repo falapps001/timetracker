@@ -38,7 +38,7 @@ export const FEAT=[
     ['Daily dan Weekly','Catatan dalam bentuk jadwal. Ketuk blok untuk mengubah atau menghapus.'],
     ['Empty','Waktu yang belum dicatat. Ketuk untuk mengisinya.'],
     ['Cari','Mencari nama aktivitas atau catatan, bisa dibatasi tanggal. Total waktunya ikut tampil.'],
-    ['Zoom','Memperbesar jadwal supaya catatan pendek terbaca.']]],
+    ['Zoom','Memperbesar jadwal supaya catatan pendek terbaca. Cubit dengan dua jari, atau Ctrl + scroll di laptop, atau ketuk tombolnya.']]],
   ['Report',[
     ['Grafik','<b>Activity</b> memakai warna aktivitas. <b>Label</b> memakai Productive, Neutral, dan Wasted.'],
     ['Productive, Neutral, Wasted','Ketuk untuk melihat jam tersering, aktivitas teratas, serta hari tertinggi dan terendah.'],
@@ -61,7 +61,7 @@ export const FEAT=[
     ["Today's plan",'Tiap pagi: apa yang perlu dikerjakan dan apa yang perlu dibatasi.'],
     ['Limit warnings','Saat batas mingguan hampir habis atau habis.'],
     ['Early pace warning','Kalau dengan kebiasaan 7 hari terakhir batasnya akan habis sebelum Minggu.'],
-    ['Session alerts','Saat batas sesi habis.'],
+    ['Session alerts','Saat batas sesi habis. Di laptop: tekan Allow sekali di Settings, lalu biarkan tab ini terbuka di belakang. Kalau halamannya sedang dilihat: pesan di layar dan bunyi pendek.'],
     ['Weekly summary','Tiap Senin, hasil minggu lalu.'],
     ['Widget aktivitas','Memulai dan menghentikan timer dari layar utama HP, tanpa membuka aplikasi. Geser ke atas untuk aktivitas lain.'],
     ['Widget target','Perkembangan target mingguan dan jatah hari ini, selalu terlihat di layar utama HP. Geser ke atas untuk target lain.']]],
